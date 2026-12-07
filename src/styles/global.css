@@ -20,9 +20,51 @@
   --color-mark: #ffe45c;
   --color-ok: #1f6f35;
   --color-warn: #9a4600;
+  /* Text on an ink or civic background, the masthead, and tag colors. */
+  --color-on-ink: #ffffff;
+  --color-on-civic: #ffffff;
+  --color-masthead: #0a3a82;
+  --color-tile: #111418;
+  --color-chamber-hover: #ffe9a8;
+  --color-free-bg: #e3f4e8;
+  --color-free-line: #9fd3ad;
+  --color-civic-line: #b5c7e6;
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/*
+ * Dark theme. BaseLayout sets data-theme on <html> before the page paints:
+ * the visitor's saved choice, otherwise their device setting.
+ */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0f1216;
+  --color-card: #181c22;
+  --color-ink: #e8eaed;
+  --color-ink-soft: #b4bac4;
+  --color-line: #2c323b;
+  --color-line-strong: #5b6370;
+  --color-civic: #8fb8ff;
+  --color-civic-dark: #b8d1ff;
+  --color-civic-soft: #16243d;
+  --color-chamber: #f6cf6a;
+  --color-chamber-bg: #2a210a;
+  --color-ok: #74d491;
+  --color-warn: #ffb066;
+  --color-on-ink: #111418;
+  --color-on-civic: #0b1424;
+  --color-masthead: #0b2550;
+  --color-tile: #0b2550;
+  --color-chamber-hover: #3a2d0b;
+  --color-free-bg: #12301c;
+  --color-free-line: #2f6b41;
+  --color-civic-line: #2e4670;
 }
 
 @layer base {
@@ -36,6 +78,9 @@
   body {
     font-family: var(--font-sans);
     line-height: 1.5;
+    /* Installed on an iPhone in landscape, keep text clear of the notch. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   a {
@@ -55,7 +100,7 @@
 
   mark {
     background: var(--color-mark);
-    color: inherit;
+    color: #111418;
     border-radius: 2px;
     padding: 0 1px;
   }
@@ -98,7 +143,7 @@
   .chip[aria-pressed='true'] {
     background: var(--color-ink);
     border-color: var(--color-ink);
-    color: #fff;
+    color: var(--color-on-ink);
   }
 
   .chip-count {
@@ -124,12 +169,12 @@
 
   .btn-primary {
     background: var(--color-civic);
-    color: #fff;
+    color: var(--color-on-civic);
   }
 
   .btn-primary:hover {
     background: var(--color-civic-dark);
-    color: #fff;
+    color: var(--color-on-civic);
   }
 
   .btn-outline {

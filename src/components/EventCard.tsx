@@ -12,8 +12,8 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
 }
 
 const CATEGORY_STYLES: Record<string, string> = {
-  Free: 'bg-[#e3f4e8] text-ok border-[#9fd3ad]',
-  'Networking/Business': 'bg-civic-soft text-civic border-[#b5c7e6]',
+  Free: 'bg-free-bg text-ok border-free-line',
+  'Networking/Business': 'bg-civic-soft text-civic border-civic-line',
 };
 
 interface Props {
@@ -73,7 +73,7 @@ export default function EventCard({ event, terms, ongoing = false }: Props) {
             {longDescription && (
               <button
                 type="button"
-                className="mt-1 text-sm font-semibold text-civic underline underline-offset-2"
+                className="-my-2 mt-0 inline-block py-3 pr-4 text-sm font-semibold text-civic underline underline-offset-2"
                 aria-expanded={expanded}
                 onClick={() => setExpanded((v) => !v)}
               >

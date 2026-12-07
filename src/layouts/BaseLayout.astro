@@ -15,6 +15,19 @@ const registerServiceWorker = import.meta.env.PROD;
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>
+      // Pick the theme before anything paints, so dark mode never flashes white.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -25,6 +38,11 @@ const registerServiceWorker = import.meta.env.PROD;
     <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#0a3a82" />
+    <script is:inline>
+      if (document.documentElement.dataset.theme === 'dark') {
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0b2550');
+      }
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="GREP Wheaton" />

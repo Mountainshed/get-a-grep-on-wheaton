@@ -84,7 +84,8 @@ export function parksToRaw(listing: ParksListing, detail: ParksDetail | null, fa
   if (!day) return null;
   const times = resolveDayAndTime(day, parseTimeRange(listing.timeText || detail?.timeText));
   const venueName = listing.location ?? facility.name;
-  const atFacility = venueName.toLowerCase() === facility.name.toLowerCase();
+  // "Rock Creek Regional Park – Trails" is still Rock Creek Regional Park.
+  const atFacility = venueName.toLowerCase().startsWith(facility.name.toLowerCase());
   return {
     title: listing.title,
     description: detail?.descriptionHtml ?? null,
@@ -97,6 +98,70 @@ export function parksToRaw(listing: ParksListing, detail: ParksDetail | null, fa
     isFree: detail ? detail.categories.some((c) => /^free$/i.test(c)) : null,
     imageUrl: detail?.imageUrl ?? null,
   };
+}
+
+/**
+ * A seasonal attraction with its own page instead of event listings (e.g.
+ * Garden of Lights). The page's season line ("November 20, 2026 to January
+ * 3, 2027") becomes one all-day event spanning the season.
+ */
+export interface ParksSeason {
+  title: string;
+  url: string;
+  /** Written for this site; the page's own text is long and changes yearly. */
+  description: string;
+  venueName: string;
+  address: string | null;
+  town: Town;
+  categoryHints: string[];
+  isFree: boolean;
+}
+
+const MONTH = '(January|February|March|April|May|June|July|August|September|October|November|December)';
+const SEASON_RANGE = new RegExp(
+  `${MONTH}\\s+(\\d{1,2}),\\s*(\\d{4}),?\\s+(?:to|through|–|-)\\s+(?:[A-Za-z]+,\\s+)?${MONTH}\\s+(\\d{1,2}),\\s*(\\d{4})`,
+);
+
+/** The first "Month D, YYYY to Month D, YYYY" range in the page text, or null. */
+export function parseSeasonDates(html: string): { start: string; end: string } | null {
+  const text = cheerio.load(html)('main, body').first().text().replace(/\s+/g, ' ');
+  const m = SEASON_RANGE.exec(text);
+  if (!m) return null;
+  return { start: `${m[1]} ${m[2]}, ${m[3]}`, end: `${m[4]} ${m[5]}, ${m[6]}` };
+}
+
+export function seasonToRaw(season: ParksSeason, dates: { start: string; end: string }): RawEvent | null {
+  const start = parseHumanDate(dates.start);
+  const end = parseHumanDate(dates.end);
+  if (!start || !end || end < start) return null;
+  return {
+    title: season.title,
+    description: season.description,
+    start,
+    end,
+    allDay: true,
+    venueName: season.venueName,
+    address: season.address,
+    town: season.town,
+    url: season.url,
+    categoryHints: season.categoryHints,
+    isFree: season.isFree,
+  };
+}
+
+export async function fetchParksSeasons(ctx: SourceContext, seasons: ParksSeason[]): Promise<RawEvent[]> {
+  const events: RawEvent[] = [];
+  for (const season of seasons) {
+    try {
+      const dates = parseSeasonDates(await ctx.http.getText(season.url));
+      const raw = dates ? seasonToRaw(season, dates) : null;
+      if (raw && raw.end && raw.end >= ctx.now.startOf('day') && raw.start <= ctx.horizon) events.push(raw);
+      ctx.log(`${season.title}: ${dates ? `${dates.start} to ${dates.end}` : 'no season dates found on the page'}`);
+    } catch (err) {
+      ctx.log(`season page failed (${season.title}): ${(err as Error).message}`);
+    }
+  }
+  return events;
 }
 
 export async function fetchParksFacilities(ctx: SourceContext, facilities: ParksFacility[]): Promise<RawEvent[]> {

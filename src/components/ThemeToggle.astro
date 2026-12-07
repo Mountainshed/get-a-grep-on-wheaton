@@ -1,0 +1,103 @@
+---
+/**
+ * Light/dark switch. The page starts in the visitor's saved choice, or in
+ * their device's setting if they haven't chosen (see BaseLayout). Choosing
+ * here saves the choice on this device.
+ */
+---
+
+<button
+  type="button"
+  role="switch"
+  aria-checked="false"
+  data-theme-toggle
+  class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-white/60 px-3 text-sm font-bold text-white hover:bg-white/10"
+>
+  <span aria-hidden="true" class="theme-icon-moon">☾</span>
+  <span aria-hidden="true" class="theme-icon-sun">☀</span>
+  <span>Dark mode</span>
+  <span aria-hidden="true" class="theme-track">
+    <span class="theme-thumb"></span>
+  </span>
+</button>
+
+<style>
+  .theme-track {
+    position: relative;
+    display: inline-block;
+    width: 2.1rem;
+    height: 1.2rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.25);
+    transition: background-color 0.15s;
+  }
+  .theme-thumb {
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 999px;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  .theme-icon-sun {
+    display: none;
+  }
+  :global([data-theme='dark']) .theme-icon-sun {
+    display: inline;
+  }
+  :global([data-theme='dark']) .theme-icon-moon {
+    display: none;
+  }
+  :global([data-theme='dark']) .theme-track {
+    background: var(--color-mark);
+  }
+  :global([data-theme='dark']) .theme-thumb {
+    transform: translateX(0.9rem);
+    background: #111418;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    var media = window.matchMedia('(prefers-color-scheme: dark)');
+    var buttons = document.querySelectorAll('[data-theme-toggle]');
+
+    function saved() {
+      try {
+        var value = localStorage.getItem('theme');
+        return value === 'light' || value === 'dark' ? value : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function apply(theme) {
+      root.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b2550' : '#0a3a82');
+      buttons.forEach(function (button) {
+        button.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+      });
+    }
+
+    apply(root.dataset.theme === 'dark' ? 'dark' : 'light');
+
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try {
+          localStorage.setItem('theme', next);
+        } catch (e) {}
+        apply(next);
+      });
+    });
+
+    // Until the visitor picks a theme here, follow the device setting live.
+    media.addEventListener('change', function (event) {
+      if (!saved()) apply(event.matches ? 'dark' : 'light');
+    });
+  })();
+</script>

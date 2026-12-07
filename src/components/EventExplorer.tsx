@@ -160,7 +160,15 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     window.setTimeout(() => setShareMessage(''), 2500);
   }
 
-  const hiddenTowns = TOWN_OPTIONS.filter((t) => t === 'Nearby' && counts.towns[t] === 0 && !filters.towns.includes(t));
+  // Hide a town with no upcoming events at all (Glenmont, most of the time),
+  // so nobody taps a chip that can only show "0". It comes back as soon as
+  // any source lists an event there, and stays if a shared link selects it.
+  const townTotals = useMemo(() => {
+    const totals = Object.fromEntries(TOWN_OPTIONS.map((t) => [t, 0])) as Record<Town, number>;
+    for (const e of filterEvents(events, DEFAULT_FILTERS, now)) totals[e.town] += 1;
+    return totals;
+  }, [events, now]);
+  const hiddenTowns = TOWN_OPTIONS.filter((t) => townTotals[t] === 0 && !filters.towns.includes(t));
 
   return (
     <section id="events" aria-labelledby="events-heading" className="scroll-mt-4">
@@ -174,7 +182,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
           Search events <span className="font-normal text-ink-soft">(titles, places, organizers, descriptions)</span>
         </label>
         <div className="flex items-stretch overflow-hidden rounded-lg border-2 border-ink bg-card focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-civic">
-          <span aria-hidden="true" className="flex items-center bg-ink px-3 font-mono text-sm font-bold text-mark select-none">
+          <span aria-hidden="true" className="flex items-center bg-tile px-3 font-mono text-sm font-bold text-mark select-none">
             grep&nbsp;-i
           </span>
           <input
@@ -217,8 +225,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             onClick={() => update({ chamber: !filters.chamber })}
             className={`inline-flex min-h-10 items-center gap-2 rounded-full border-2 px-4 text-sm font-extrabold ${
               filters.chamber
-                ? 'border-chamber-strong bg-chamber-strong text-ink'
-                : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-[#ffe9a8]'
+                ? 'border-chamber-strong bg-chamber-strong text-[#111418]'
+                : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-chamber-hover'
             }`}
           >
             <span aria-hidden="true">★</span> Chamber of Commerce events

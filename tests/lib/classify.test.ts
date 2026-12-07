@@ -50,6 +50,63 @@ describe('categorize', () => {
     expect(categorize({ title: 'Cleanup at Wheaton Regional Park' })).toContain('Outdoors/Parks');
   });
 
+  it('fixes mislabels found in the December 2026 audit', () => {
+    // "Chamber" in a film title is not the Chamber of Commerce.
+    expect(categorize({ title: 'AFI European Union Film Showcase: THE ECHO CHAMBER' })).not.toContain(
+      'Networking/Business',
+    );
+    // A community center or community sing is not a civic event.
+    expect(categorize({ title: 'FREE Infant & Toddler Open Gym Sessions @ Long Branch Community Center' })).not.toContain(
+      'Civic',
+    );
+    expect(categorize({ title: 'Community Sing with Micah Hendler' })).not.toContain('Civic');
+    // Volunteers mentioned in a description don't make it civic.
+    expect(
+      categorize({ title: 'Read to a Dog', description: 'Practice reading to a trained therapy dog and its volunteer handler.' }),
+    ).not.toContain('Civic');
+    // Adult programs that mention children in passing are not family events.
+    expect(
+      categorize({ title: 'Creative Lounge for Adults @Aspen Hill', description: 'Children must be accompanied by an adult.' }),
+    ).not.toContain('Family & Kids');
+    expect(categorize({ title: 'Adult Pick Up Soccer', description: 'Not for kids.' })).not.toContain('Family & Kids');
+    // A room or building name is not what the event is about.
+    expect(categorize({ title: 'Teen Art Club', venue: 'Meeting Room A' })).not.toContain('Civic');
+    // The libraries' internal program-goal tags are not civic events.
+    expect(
+      categorize({ title: 'Teen Art Club', hints: ['Arts, Crafts and Hobbies', 'Middle School', 'Goal 2: Teen Outreach'] }),
+    ).not.toContain('Civic');
+    expect(categorize({ title: 'Christmas Tree Lighting 2026', venue: 'Kensington Town Hall' })).not.toContain('Civic');
+  });
+
+  it('catches events the old rules missed', () => {
+    expect(categorize({ title: 'Kensington Farmers’ Market' })).toContain('Outdoors/Parks');
+    expect(categorize({ title: 'Lyfe Jennings', venue: 'The Fillmore Silver Spring' })).toContain('Arts & Culture');
+    expect(categorize({ title: 'Caroling Around the Fountain' })).toContain('Arts & Culture');
+    expect(categorize({ title: 'Ukrainian Christmas Market in Silver Spring' })).toContain('Arts & Culture');
+    expect(categorize({ title: 'Montgomery County Fire and Rescue Service Information Table' })).toContain('Civic');
+    expect(categorize({ title: 'Culinary Skills Training Program Fall 2026 cohort' })).toContain('Networking/Business');
+  });
+
+  it('lets the source’s age groups decide Family & Kids', () => {
+    // Library programs for adults stay adult, whatever the description says.
+    expect(
+      categorize({
+        title: 'Mah Jongg Mondays',
+        description: 'Fun for teens and adults alike!',
+        hints: ['Games and Play', 'Emerging Adult', 'Adult', 'Older Adult'],
+      }),
+    ).not.toContain('Family & Kids');
+    // Kids' programs count even when the text never says "kids".
+    expect(categorize({ title: 'Udderly Trivia', hints: ['STEM', 'Preschool', 'Elementary School'] })).toContain(
+      'Family & Kids',
+    );
+    // Teen programs count; teen-and-adult programs don't.
+    expect(categorize({ title: 'Snowflake Decorating', hints: ['Middle School', 'High School'] })).toContain('Family & Kids');
+    expect(categorize({ title: 'Job and Resume Help', hints: ['High School', 'Adult', 'Older Adult'] })).not.toContain(
+      'Family & Kids',
+    );
+  });
+
   it('keeps source defaults', () => {
     expect(categorize({ title: 'Tai Chi', defaults: ['Outdoors/Parks'] })).toEqual(['Outdoors/Parks']);
   });

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeEvent } from '../../scripts/lib/normalize.ts';
-import { WHEATON_FACILITIES, montgomeryParks } from '../../scripts/sources/montgomery-parks.ts';
+import { PARKS_SEASONS, WHEATON_FACILITIES, montgomeryParks } from '../../scripts/sources/montgomery-parks.ts';
 import {
   parseFacilityEvents,
   parseParksDetail,
+  parseSeasonDates,
   parksToRaw,
+  seasonToRaw,
 } from '../../scripts/sources/platforms/mncppc-parks.ts';
 import { fixture, iso } from '../helpers.ts';
 
@@ -65,5 +67,46 @@ describe('Montgomery Parks event pages', () => {
     const event = normalizeEvent(raw, montgomeryParks, '2026-12-07T15:30:00-05:00')!;
     expect(event.categories).toEqual(expect.arrayContaining(['Free', 'Outdoors/Parks', 'Civic']));
     expect(event.town).toBe('Wheaton');
+  });
+});
+
+describe('Montgomery Parks seasonal pages', () => {
+  it('reads the season from the Garden of Lights page', () => {
+    const dates = parseSeasonDates(fixture('montgomery-parks/garden-of-lights.html'));
+    expect(dates).toEqual({ start: 'November 20, 2026', end: 'January 3, 2027' });
+  });
+
+  it('turns the season into one all-day, ticketed, family event in Wheaton', () => {
+    const season = PARKS_SEASONS.find((s) => s.title.startsWith('Garden of Lights'))!;
+    const raw = seasonToRaw(season, { start: 'November 20, 2026', end: 'January 3, 2027' })!;
+    const event = normalizeEvent(raw, montgomeryParks, '2026-12-07T15:30:00-05:00')!;
+    expect(event.all_day).toBe(true);
+    expect(event.start_date).toBe('2026-11-20T00:00:00-05:00');
+    expect(event.end_date).toBe('2027-01-03T00:00:00-05:00');
+    expect(event.town).toBe('Wheaton');
+    expect(event.is_free).toBe(false);
+    expect(event.categories).toEqual(expect.arrayContaining(['Outdoors/Parks', 'Family & Kids']));
+  });
+
+  it('returns null when the page has no season line', () => {
+    expect(parseSeasonDates('<main><p>Check back soon for next year.</p></main>')).toBeNull();
+  });
+});
+
+describe('Montgomery Parks venues', () => {
+  it('treats "Rock Creek Regional Park – Trails" as the Rock Creek facility', () => {
+    const rockCreek = WHEATON_FACILITIES.find((f) => f.name === 'Rock Creek Regional Park')!;
+    const raw = parksToRaw(
+      {
+        url: 'https://montgomeryparks.org/events/weed-warrior-workday/',
+        title: 'Weed Warrior Workday at Rock Creek Regional',
+        dateText: 'Saturday, December 19, 2026',
+        timeText: '10:00AM – 12:00PM',
+        location: 'Rock Creek Regional Park – Trails',
+      },
+      null,
+      rockCreek,
+    )!;
+    expect(raw.town).toBe('Nearby');
   });
 });

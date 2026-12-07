@@ -4,6 +4,7 @@ import ChamberSpotlight from '../components/ChamberSpotlight.astro';
 import EventExplorer from '../components/EventExplorer';
 import NewResidentPanel from '../components/NewResidentPanel.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
 import { getChamberEvents, getEvents, getSyncStatus, siteUrl, toClientEvent } from '../lib/data';
 import { easternDateKey, formatTimestamp } from '../lib/time';
 
@@ -25,13 +26,16 @@ const site = siteUrl(Astro.site);
   title="Get a GREP on WHEATON: events in Wheaton, Kensington & Silver Spring"
   description="Every local event in one search: the Wheaton & Kensington Chamber of Commerce, downtown Wheaton, Montgomery Parks, the public libraries and neighboring towns. Updated twice a day."
 >
-  <header class="bg-civic text-white">
+  <header class="bg-masthead text-white">
     <div class="mx-auto max-w-5xl px-4 pt-7 pb-8">
-      <p class="font-mono text-xs font-semibold tracking-wide text-[#c9d8f2]">
-        Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill
-      </p>
+      <div class="flex items-start justify-between gap-3">
+        <p class="pt-2 font-mono text-xs font-semibold tracking-wide text-[#c9d8f2]">
+          Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill
+        </p>
+        <ThemeToggle />
+      </div>
       <h1 class="mt-2 text-4xl leading-[1.05] font-black tracking-tight sm:text-6xl">
-        Get a <span class="rounded-md bg-mark px-2 font-mono text-ink">GREP</span> on WHEATON
+        Get a <span class="rounded-md bg-mark px-2 font-mono text-[#111418]">GREP</span> on WHEATON
       </h1>
       <p class="mt-3 max-w-2xl text-lg text-[#e8eefa]">
         Every local event in one search: the Chamber of Commerce, downtown Wheaton, parks, libraries and neighboring
@@ -42,7 +46,7 @@ const site = siteUrl(Astro.site);
         <span>Last synced <strong class="text-white">{formatTimestamp(status.last_synced_at)}</strong></span>
       </p>
       <nav class="mt-5 flex flex-wrap gap-2" aria-label="Page sections">
-        <a href="#events" class="btn bg-white text-civic hover:bg-civic-soft">Search events</a>
+        <a href="#events" class="btn bg-white text-masthead hover:bg-[#e6edf8] hover:text-masthead">Search events</a>
         <a href="#new-to-wheaton" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">New to Wheaton?</a>
         <a href="#subscribe" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">Subscribe</a>
       </nav>

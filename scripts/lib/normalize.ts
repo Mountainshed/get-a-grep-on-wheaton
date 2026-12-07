@@ -77,6 +77,7 @@ export function normalizeEvent(raw: RawEvent, adapter: AdapterInfo, seenAt: stri
     title,
     description,
     hints: raw.categoryHints,
+    venue: raw.venueName,
     defaults: adapter.defaultCategories,
   });
   if (isFree) categories.push('Free');

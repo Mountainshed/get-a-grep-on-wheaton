@@ -1,0 +1,84 @@
+{
+  "last_synced_at": "2026-12-07T16:11:00-05:00",
+  "total_events": 349,
+  "sources": [
+    {
+      "id": "wk-chamber",
+      "name": "Wheaton & Kensington Chamber of Commerce",
+      "homepage": "https://www.wkchamber.org/members-calendar/",
+      "is_chamber": true,
+      "enabled": true,
+      "ok": true,
+      "event_count": 1,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:04:32-05:00",
+      "last_success_at": "2026-12-07T16:04:32-05:00",
+      "duration_ms": 2030
+    },
+    {
+      "id": "wheaton-urban-district",
+      "name": "Downtown Wheaton (WheatonMD.org)",
+      "homepage": "https://www.wheatonmd.org/events",
+      "is_chamber": false,
+      "enabled": true,
+      "ok": true,
+      "event_count": 3,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:04:32-05:00",
+      "last_success_at": "2026-12-07T16:04:32-05:00",
+      "duration_ms": 3074
+    },
+    {
+      "id": "montgomery-parks",
+      "name": "Montgomery Parks",
+      "homepage": "https://montgomeryparks.org/events/",
+      "is_chamber": false,
+      "enabled": true,
+      "ok": true,
+      "event_count": 20,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:04:32-05:00",
+      "last_success_at": "2026-12-07T16:04:32-05:00",
+      "duration_ms": 26316
+    },
+    {
+      "id": "mcpl",
+      "name": "Montgomery County Public Libraries",
+      "homepage": "https://mcpl.libnet.info/events?l=wheaton%20library",
+      "is_chamber": false,
+      "enabled": true,
+      "ok": true,
+      "event_count": 205,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:11:00-05:00",
+      "last_success_at": "2026-12-07T16:11:00-05:00",
+      "duration_ms": 1630
+    },
+    {
+      "id": "kensington",
+      "name": "Town of Kensington",
+      "homepage": "https://tok.md.gov/events/",
+      "is_chamber": false,
+      "enabled": true,
+      "ok": true,
+      "event_count": 33,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:11:00-05:00",
+      "last_success_at": "2026-12-07T16:11:00-05:00",
+      "duration_ms": 30190
+    },
+    {
+      "id": "silver-spring-downtown",
+      "name": "Downtown Silver Spring",
+      "homepage": "https://silverspringdowntown.com/events/calendar",
+      "is_chamber": false,
+      "enabled": true,
+      "ok": true,
+      "event_count": 87,
+      "error": null,
+      "last_attempt_at": "2026-12-07T16:04:32-05:00",
+      "last_success_at": "2026-12-07T16:04:32-05:00",
+      "duration_ms": 83674
+    }
+  ]
+}

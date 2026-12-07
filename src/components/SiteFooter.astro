@@ -1,0 +1,91 @@
+---
+import type { SyncStatus } from '../lib/event';
+import { formatTimestamp } from '../lib/time';
+
+interface Props {
+  status: SyncStatus;
+  siteUrl: string;
+}
+
+const { status, siteUrl } = Astro.props;
+const host = new URL(siteUrl).host;
+const webcal = (path: string) => `webcal://${host}${path}`;
+const googleAdd = (path: string) =>
+  `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal(path))}`;
+---
+
+<footer class="mt-14 border-t-4 border-ink bg-card">
+  <div class="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-2">
+    <section aria-labelledby="subscribe-heading" id="subscribe">
+      <h2 id="subscribe-heading" class="text-lg font-extrabold">Subscribe</h2>
+      <p class="mt-1 text-sm text-ink-soft">
+        Calendar feeds update themselves twice a day. Add them once and new events appear on their own.
+      </p>
+      <ul class="mt-4 space-y-4">
+        <li>
+          <p class="font-bold">All events</p>
+          <p class="mt-1 flex flex-wrap gap-2 text-sm">
+            <a class="btn btn-outline" href={webcal('/feed.ics')}>Apple / Outlook</a>
+            <a class="btn btn-outline" href={googleAdd('/feed.ics')} target="_blank" rel="noopener">Google Calendar</a>
+            <a class="btn btn-outline" href="/feed.ics">.ics file</a>
+          </p>
+        </li>
+        <li>
+          <p class="font-bold"><span aria-hidden="true" class="text-chamber">★</span> Chamber of Commerce events only</p>
+          <p class="mt-1 flex flex-wrap gap-2 text-sm">
+            <a class="btn btn-outline" href={webcal('/chamber.ics')}>Apple / Outlook</a>
+            <a class="btn btn-outline" href={googleAdd('/chamber.ics')} target="_blank" rel="noopener">Google Calendar</a>
+            <a class="btn btn-outline" href="/chamber.ics">.ics file</a>
+          </p>
+        </li>
+        <li>
+          <p class="font-bold">RSS</p>
+          <p class="mt-1 text-sm">
+            <a href="/feed.xml" class="font-mono">{siteUrl}/feed.xml</a>
+          </p>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sources-heading">
+      <h2 id="sources-heading" class="text-lg font-extrabold">Sources</h2>
+      <p class="mt-1 text-sm text-ink-soft">
+        Last synced <strong class="text-ink">{formatTimestamp(status.last_synced_at)}</strong> (Eastern). Events come
+        from these public calendars; always confirm details with the organizer.
+      </p>
+      <ul class="mt-4 space-y-2 text-sm">
+        {
+          status.sources.map((s) => (
+            <li class="flex items-start gap-2">
+              <span
+                class={`mt-0.5 font-mono font-bold ${s.ok ? 'text-ok' : s.enabled ? 'text-warn' : 'text-ink-soft'}`}
+                aria-hidden="true"
+              >
+                {s.ok ? '✓' : s.enabled ? '!' : '–'}
+              </span>
+              <span>
+                <a href={s.homepage} target="_blank" rel="noopener" class="font-semibold">
+                  {s.name}
+                </a>
+                <span class="text-ink-soft">
+                  {' '}
+                  · {s.event_count} {s.event_count === 1 ? 'event' : 'events'}
+                  {!s.ok && s.enabled && (
+                    <span class="text-warn">
+                      {' '}
+                      · couldn't update; showing events from {formatTimestamp(s.last_success_at)}
+                    </span>
+                  )}
+                  {!s.enabled && <span> · paused</span>}
+                </span>
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-6 text-xs text-ink-soft">
+        Get a GREP on WHEATON is an independent community project, not affiliated with the organizations above.
+      </p>
+    </section>
+  </div>
+</footer>

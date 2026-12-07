@@ -1,0 +1,38 @@
+---
+import { NEW_RESIDENT_RESOURCES } from '../lib/resources';
+---
+
+<details class="group rounded-xl border border-line bg-card" id="new-to-wheaton">
+  <summary class="flex items-center justify-between gap-3 rounded-xl p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+    <span>
+      <span class="block text-xl font-extrabold">New to Wheaton?</span>
+      <span class="block text-sm text-ink-soft">Resident essentials: downtown, transit, county services and the Chamber.</span>
+    </span>
+    <span
+      aria-hidden="true"
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink font-mono text-lg font-bold transition-transform group-open:rotate-45"
+    >
+      +
+    </span>
+  </summary>
+  <div class="grid gap-6 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+    {
+      NEW_RESIDENT_RESOURCES.map((group) => (
+        <div>
+          <h3 class="text-xs font-extrabold tracking-wider text-ink-soft uppercase">{group.heading}</h3>
+          <ul class="mt-2 space-y-3">
+            {group.links.map((link) => (
+              <li>
+                <a href={link.url} target="_blank" rel="noopener" class="font-bold">
+                  {link.label}
+                  <span aria-hidden="true"> ↗</span>
+                </a>
+                <p class="text-sm text-ink-soft">{link.note}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+</details>

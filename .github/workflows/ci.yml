@@ -1,0 +1,26 @@
+# Checks code changes: tests, type check and a full static build.
+# (Data commits from the "Update events" workflow are pushed with the default
+# GITHUB_TOKEN, which does not trigger this workflow.)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build

@@ -1,0 +1,97 @@
+# Pulls fresh events from every source twice a day and commits the result.
+# The commit to data/ is what makes Vercel or Cloudflare Pages rebuild the site.
+name: Update events
+
+on:
+  schedule:
+    # GitHub cron runs in UTC. 6 AM and 6 PM Eastern is 10:00/22:00 UTC during
+    # daylight saving time and 11:00/23:00 UTC the rest of the year. Both lines
+    # are listed; the "gate" job below lets through only the one that matches
+    # today's offset, so the sync runs at 6 and 6 local time all year.
+    - cron: '0 10,22 * * *'
+    - cron: '0 11,23 * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Only these source ids, comma-separated (blank = all)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-events
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          offset=$(TZ=America/New_York date +%z)
+          if { [ "$offset" = "-0400" ] && [ "$SCHEDULE" = "0 10,22 * * *" ]; } ||
+             { [ "$offset" = "-0500" ] && [ "$SCHEDULE" = "0 11,23 * * *" ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping: '$SCHEDULE' is the schedule for the other half of the year (Eastern offset is $offset)."
+          fi
+
+  sync:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Parser tests run against saved fixtures, so a broken parser stops the
+      # run before it can write bad data.
+      - run: npm test
+
+      - name: Sync events
+        env:
+          SOURCES_INPUT: ${{ inputs.sources }}
+          # Optional repository variable. Adds the site's address to the
+          # User-Agent so site owners can see who is fetching their calendar.
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -n "$SOURCES_INPUT" ]; then
+            npm run sync -- --only "$SOURCES_INPUT"
+          else
+            npm run sync
+          fi
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          count=$(node -p "require('./data/events.json').events.length")
+          when=$(TZ=America/New_York date '+%Y-%m-%d %H:%M %Z')
+          git commit -m "chore(data): sync events, ${count} upcoming (${when})"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

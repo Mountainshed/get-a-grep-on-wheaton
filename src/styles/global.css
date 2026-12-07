@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+
+/*
+ * Civic utility palette: high contrast, legible outdoors on a phone.
+ * Every text/background pair below meets WCAG AA (most meet AAA).
+ */
+@theme {
+  --color-paper: #f5f3ee;
+  --color-card: #ffffff;
+  --color-ink: #111418;
+  --color-ink-soft: #3d4450;
+  --color-line: #d9d5cb;
+  --color-line-strong: #9a958a;
+  --color-civic: #0a3a82;
+  --color-civic-dark: #072a5e;
+  --color-civic-soft: #e6edf8;
+  --color-chamber: #6b4500;
+  --color-chamber-bg: #fff4d6;
+  --color-chamber-strong: #f2b705;
+  --color-mark: #ffe45c;
+  --color-ok: #1f6f35;
+  --color-warn: #9a4600;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 1rem;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  a {
+    color: var(--color-civic);
+    text-underline-offset: 0.18em;
+  }
+
+  a:hover {
+    color: var(--color-civic-dark);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-civic);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  mark {
+    background: var(--color-mark);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    border: 1.5px solid var(--color-line-strong);
+    background: var(--color-card);
+    color: var(--color-ink);
+    border-radius: 999px;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    min-height: 2.25rem;
+  }
+
+  .chip:hover {
+    border-color: var(--color-ink);
+  }
+
+  .chip[aria-pressed='true'] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: #fff;
+  }
+
+  .chip-count {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    opacity: 0.75;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    min-height: 2.5rem;
+    text-decoration: none;
+    border: 1.5px solid transparent;
+  }
+
+  .btn-primary {
+    background: var(--color-civic);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: var(--color-civic-dark);
+    color: #fff;
+  }
+
+  .btn-outline {
+    background: var(--color-card);
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+
+  .btn-outline:hover {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+  }
+
+  .scroll-row {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.15rem 0.1rem 0.4rem;
+    scrollbar-width: thin;
+  }
+
+  @media (min-width: 768px) {
+    .scroll-row {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
+}

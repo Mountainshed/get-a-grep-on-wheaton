@@ -29,6 +29,8 @@ const registerServiceWorker = import.meta.env.PROD;
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The site has its own light and dark themes; browsers shouldn't auto-darken it. -->
+    <meta name="color-scheme" content="light dark" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

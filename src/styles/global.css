@@ -38,12 +38,18 @@
  * Dark theme. BaseLayout sets data-theme on <html> before the page paints:
  * the visitor's saved choice, otherwise their device setting.
  */
+/*
+ * "only" tells phone browsers with a "dark mode for websites" setting
+ * (Chrome, Brave, Samsung Internet on Android) not to repaint the page:
+ * the site has its own dark theme, and auto-darkening the light theme
+ * turned white into mid-gray and lightened the blue header.
+ */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 :root[data-theme='dark'] {
-  color-scheme: dark;
+  color-scheme: only dark;
   --color-paper: #0f1216;
   --color-card: #181c22;
   --color-ink: #e8eaed;

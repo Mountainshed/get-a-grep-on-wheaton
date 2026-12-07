@@ -26,32 +26,37 @@ const site = siteUrl(Astro.site);
   title="Get a GREP on WHEATON: events in Wheaton, Kensington & Silver Spring"
   description="Every local event in one search: the Wheaton & Kensington Chamber of Commerce, downtown Wheaton, Montgomery Parks, the public libraries and neighboring towns. Updated twice a day."
 >
-  <header class="bg-masthead text-white">
-    <div class="mx-auto max-w-5xl px-4 pt-7 pb-8">
+  <header class="masthead relative bg-masthead text-white">
+    {/* A thin white frame inside the red, in the spirit of Wheaton's street banners. */}
+    <div aria-hidden="true" class="pointer-events-none absolute inset-2 rounded-sm border border-white/45 sm:inset-3"></div>
+    <div class="relative mx-auto max-w-5xl px-5 pt-8 pb-9 sm:px-6">
       <div class="flex items-start justify-between gap-3">
-        <p class="pt-2 font-mono text-xs font-semibold tracking-wide text-[#c9d8f2]">
+        <p class="pt-2 font-mono text-xs font-semibold tracking-wide text-white">
           Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill
         </p>
         <ThemeToggle />
       </div>
       <h1 class="mt-2 text-4xl leading-[1.05] font-black tracking-tight sm:text-6xl">
-        Get a <span class="rounded-md bg-mark px-2 font-mono text-[#111418]">GREP</span> on WHEATON
+        Get a <span class="rounded-md bg-mark px-2 font-mono text-[#16120f]">GREP</span> on{" "}
+        <span class="tracking-[0.04em]">WHEATON</span>
       </h1>
-      <p class="mt-3 max-w-2xl text-lg text-[#e8eefa]">
+      <p class="mt-3 max-w-2xl text-lg text-masthead-tint">
         Every local event in one search: the Chamber of Commerce, downtown Wheaton, parks, libraries and neighboring
         towns.
       </p>
-      <p class="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm text-[#dbe5f7]">
+      <p class="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm text-masthead-tint">
         <span><strong class="text-white">{events.length}</strong> upcoming events from {sourceCount} sources</span>
         <span>Last synced <strong class="text-white">{formatTimestamp(status.last_synced_at)}</strong></span>
       </p>
       <nav class="mt-5 flex flex-wrap gap-2" aria-label="Page sections">
-        <a href="#events" class="btn bg-white text-masthead hover:bg-[#e6edf8] hover:text-masthead">Search events</a>
+        <a href="#events" class="btn bg-white text-masthead hover:bg-masthead-tint hover:text-masthead">Search events</a>
         <a href="#new-to-wheaton" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">New to Wheaton?</a>
         <a href="#subscribe" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">Subscribe</a>
       </nav>
     </div>
   </header>
+  {/* Gold, the third Wheaton color, as a rule under the header. */}
+  <div aria-hidden="true" class="h-1.5 bg-chamber-strong"></div>
 
   <main class="mx-auto max-w-5xl space-y-6 px-4 py-6">
     <ChamberSpotlight

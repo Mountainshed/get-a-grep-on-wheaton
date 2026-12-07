@@ -8,21 +8,21 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ROOT } from './lib/store.ts';
 
-const BLUE = '#0a3a82';
-const YELLOW = '#ffe45c';
+const RED = '#c41230';
+const GOLD = '#f8cf4a';
 
 /** Magnifying glass with a map pin in the lens. Drawn on a 512×512 canvas. */
 const GLYPH = `
-  <circle cx="222" cy="222" r="124" fill="none" stroke="${YELLOW}" stroke-width="44"/>
-  <line x1="312" y1="312" x2="414" y2="414" stroke="${YELLOW}" stroke-width="58" stroke-linecap="round"/>
+  <circle cx="222" cy="222" r="124" fill="none" stroke="${GOLD}" stroke-width="44"/>
+  <line x1="312" y1="312" x2="414" y2="414" stroke="${GOLD}" stroke-width="58" stroke-linecap="round"/>
   <path d="M222 304c-18-30-58-62-58-104a58 58 0 0 1 116 0c0 42-40 74-58 104z" fill="#ffffff"/>
-  <circle cx="222" cy="198" r="21" fill="${BLUE}"/>
+  <circle cx="222" cy="198" r="21" fill="${RED}"/>
 `;
 
 function svg({ rounded, scale }: { rounded: boolean; scale: number }): string {
   const background = rounded
-    ? `<rect width="512" height="512" rx="112" fill="${BLUE}"/>`
-    : `<rect width="512" height="512" fill="${BLUE}"/>`;
+    ? `<rect width="512" height="512" rx="112" fill="${RED}"/>`
+    : `<rect width="512" height="512" fill="${RED}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${background}<g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${GLYPH}</g></svg>`;
 }
 

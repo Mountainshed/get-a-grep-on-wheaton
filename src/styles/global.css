@@ -1,34 +1,37 @@
 @import 'tailwindcss';
 
 /*
- * Civic utility palette: high contrast, legible outdoors on a phone.
- * Every text/background pair below meets WCAG AA (most meet AAA).
+ * Wheaton colors: red first, white second, gold third.
+ * The token names are older than the palette: "civic" is the main accent
+ * (now Wheaton red), "masthead" the header, "mark" and "chamber-strong" gold.
+ * Every text/background pair meets WCAG AA in both themes (most meet AAA).
  */
 @theme {
-  --color-paper: #f5f3ee;
+  --color-paper: #fbfaf8;
   --color-card: #ffffff;
-  --color-ink: #111418;
-  --color-ink-soft: #3d4450;
-  --color-line: #d9d5cb;
-  --color-line-strong: #9a958a;
-  --color-civic: #0a3a82;
-  --color-civic-dark: #072a5e;
-  --color-civic-soft: #e6edf8;
+  --color-ink: #16120f;
+  --color-ink-soft: #4a4240;
+  --color-line: #e7e1dc;
+  --color-line-strong: #a0958f;
+  --color-civic: #b0122c;
+  --color-civic-dark: #8a0d22;
+  --color-civic-soft: #fcebee;
   --color-chamber: #6b4500;
-  --color-chamber-bg: #fff4d6;
-  --color-chamber-strong: #f2b705;
-  --color-mark: #ffe45c;
+  --color-chamber-bg: #fff6dc;
+  --color-chamber-strong: #e8ad00;
+  --color-mark: #f8cf4a;
   --color-ok: #1f6f35;
   --color-warn: #9a4600;
   /* Text on an ink or civic background, the masthead, and tag colors. */
   --color-on-ink: #ffffff;
   --color-on-civic: #ffffff;
-  --color-masthead: #0a3a82;
-  --color-tile: #111418;
-  --color-chamber-hover: #ffe9a8;
+  --color-masthead: #c41230;
+  --color-masthead-tint: #ffe3e7;
+  --color-tile: #16120f;
+  --color-chamber-hover: #ffedb3;
   --color-free-bg: #e3f4e8;
   --color-free-line: #9fd3ad;
-  --color-civic-line: #b5c7e6;
+  --color-civic-line: #f2c4cc;
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -37,12 +40,11 @@
 /*
  * Dark theme. BaseLayout sets data-theme on <html> before the page paints:
  * the visitor's saved choice, otherwise their device setting.
- */
-/*
+ *
  * "only" tells phone browsers with a "dark mode for websites" setting
  * (Chrome, Brave, Samsung Internet on Android) not to repaint the page:
  * the site has its own dark theme, and auto-darkening the light theme
- * turned white into mid-gray and lightened the blue header.
+ * turned white into mid-gray and changed the header color.
  */
 :root {
   color-scheme: only light;
@@ -50,27 +52,27 @@
 
 :root[data-theme='dark'] {
   color-scheme: only dark;
-  --color-paper: #0f1216;
-  --color-card: #181c22;
-  --color-ink: #e8eaed;
-  --color-ink-soft: #b4bac4;
-  --color-line: #2c323b;
-  --color-line-strong: #5b6370;
-  --color-civic: #8fb8ff;
-  --color-civic-dark: #b8d1ff;
-  --color-civic-soft: #16243d;
+  --color-paper: #120f10;
+  --color-card: #1c1819;
+  --color-ink: #efe9e8;
+  --color-ink-soft: #bdb3b1;
+  --color-line: #352e2f;
+  --color-line-strong: #66595a;
+  --color-civic: #ff8e9e;
+  --color-civic-dark: #ffb3bf;
+  --color-civic-soft: #3a151b;
   --color-chamber: #f6cf6a;
   --color-chamber-bg: #2a210a;
   --color-ok: #74d491;
   --color-warn: #ffb066;
-  --color-on-ink: #111418;
-  --color-on-civic: #0b1424;
-  --color-masthead: #0b2550;
-  --color-tile: #0b2550;
+  --color-on-ink: #16120f;
+  --color-on-civic: #1a0508;
+  --color-masthead: #7d0d1f;
+  --color-tile: #4a0b16;
   --color-chamber-hover: #3a2d0b;
   --color-free-bg: #12301c;
   --color-free-line: #2f6b41;
-  --color-civic-line: #2e4670;
+  --color-civic-line: #6e2a35;
 }
 
 @layer base {
@@ -102,6 +104,11 @@
     outline: 3px solid var(--color-civic);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+
+  /* Inside the red header a red focus ring would vanish; use white. */
+  .masthead :focus-visible {
+    outline-color: #ffffff;
   }
 
   mark {

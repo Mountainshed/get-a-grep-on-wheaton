@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serializeFilters, DEFAULT_FILTERS } from '../../src/lib/filters.ts';
-import { DEFAULT_VIEW, eventsOnDay, parseView, startCounts, weekDays, withView } from '../../src/lib/view.ts';
+import { DEFAULT_VIEW, eventsOnDay, parseView, shareableView, startCounts, weekDays, withView } from '../../src/lib/view.ts';
 
 const timed = (start: string, end: string | null = null) => ({ start_date: start, end_date: end, all_day: false });
 const allDay = (start: string, end: string) => ({ start_date: start, end_date: end, all_day: true });
@@ -107,5 +107,14 @@ describe('saved events', () => {
     expect(ics).toContain('UID:abc123@example.org');
     expect(ics).toContain('DTSTART;TZID=America/New_York:20261212T180000');
     expect(ics).toContain('DTSTAMP:20261207T203000Z');
+  });
+});
+
+describe('week-view links', () => {
+  it('leave out a day that is today or past, and keep future days', () => {
+    const week = (day: string) => withView('', shareableView({ view: 'week', event: null, day }, '2026-12-08'));
+    expect(week('2026-12-01')).toBe('?view=week');
+    expect(week('2026-12-08')).toBe('?view=week');
+    expect(week('2026-12-12')).toBe('?view=week&day=2026-12-12');
   });
 });

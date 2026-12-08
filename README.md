@@ -184,10 +184,12 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 | `src` | Source ids, e.g. `wk-chamber,mcpl` |
 | `when` | `now`, `today`, `tonight`, `weekend`, `30d` (ignored by the week view; see below) |
 | `view` | `week` for the week view, `saved` for the visitor's saved events (the list is the default) |
-| `day` | The day picked in the week view, e.g. `2026-12-12` |
+| `day` | A future day picked in the week view, e.g. `2026-12-12`. Left out for today and past days, so the link means "this week" |
 | `event` | An event id, opened in the details panel |
 
 Example: `/?when=weekend&town=wheaton,kensington&cat=free`.
+
+Opening an event and switching between List, Week and Saved add a browser history entry, so Back closes the event or returns to the previous view. Filters, search and the week view's day update the current entry instead.
 
 The same parameters work on the Spanish page: `/es/?when=weekend&cat=free`.
 

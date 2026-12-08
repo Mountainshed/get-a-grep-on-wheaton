@@ -110,6 +110,20 @@ describe('categorize', () => {
   it('keeps source defaults', () => {
     expect(categorize({ title: 'Tai Chi', defaults: ['Outdoors/Parks'] })).toEqual(['Outdoors/Parks']);
   });
+
+  it('files donation drives under Civic only, whatever the source usually is', () => {
+    const drive = categorize({
+      title: 'Holiday on Duty',
+      description:
+        'Your DONATION could make a great difference this year. Meals for public safety personnel. Also see the Angels for Children toy drive.',
+      defaults: ['Networking/Business'],
+    });
+    expect(drive).toEqual(['Civic']);
+    // Kids named in the title still count.
+    expect(categorize({ title: 'Kids Toy Drive', defaults: ['Networking/Business'] })).toEqual(['Civic', 'Family & Kids']);
+    // A Chamber event that isn't a drive keeps its usual category.
+    expect(categorize({ title: 'Business After Hours Mixer', defaults: ['Networking/Business'] })).toContain('Networking/Business');
+  });
 });
 
 describe('detectFree', () => {

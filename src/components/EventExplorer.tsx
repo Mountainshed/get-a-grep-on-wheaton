@@ -21,7 +21,7 @@ import {
 } from '../lib/filters';
 import { addDays, easternDateKey, endsAtMs, formatDayLong, startKey } from '../lib/time';
 import { SAVED_KEY, loadSaved, parseSaved, savedCalendar, storeSaved, toggleSaved } from '../lib/saved';
-import { DEFAULT_VIEW, parseView, withView, type ViewMode, type ViewState } from '../lib/view';
+import { DEFAULT_VIEW, parseView, shareableView, withView, type ViewMode, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
 import EventDetail from './EventDetail';
 import WeekView from './WeekView';
@@ -53,6 +53,11 @@ interface Props {
 }
 
 const DESKTOP_QUERY = '(min-width: 64rem)';
+
+/** Marks the history entries this page adds: one for an opened event, or for a switch of view. */
+interface HistoryMark {
+  grep: 'event' | 'view';
+}
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
@@ -115,6 +120,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const urlReady = useRef(false);
+  /** Set just before a page-like change, so the URL update adds a history entry. */
+  const pushNext = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useRef<HTMLDialogElement>(null);
@@ -153,14 +160,32 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   }, [dataUrl, initialEvents.length, total]);
 
   // Keep the URL in step with the filters and view so any view can be shared.
+  // "Page-like" changes (opening an event, switching between List, Week and
+  // Saved) add a history entry, so Back undoes them; filters, search and the
+  // week view's day just update the current entry.
   useEffect(() => {
     if (!urlReady.current) return;
-    const qs = withView(serializeFilters(filters), view);
+    const push = pushNext.current;
+    pushNext.current = false;
+    const qs = withView(serializeFilters(filters), shareableView(view, easternDateKey()));
     const url = `${window.location.pathname}${qs}${window.location.hash}`;
-    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-      window.history.replaceState(null, '', url);
+    if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    if (push) {
+      window.history.pushState({ grep: view.event ? 'event' : 'view' } satisfies HistoryMark, '', url);
+    } else {
+      // An entry opened for an event stays marked as such only while the event is open.
+      const mark = window.history.state as HistoryMark | null;
+      window.history.replaceState(mark?.grep === 'event' && !view.event ? null : mark, '', url);
     }
   }, [filters, view]);
+
+  // Back and Forward: show the view (and event) of that history entry. Filters
+  // aren't part of history, so they stay as they are.
+  useEffect(() => {
+    const onPop = () => setView(parseView(window.location.search));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => setVisible(PAGE_SIZE), [filters]);
 
@@ -245,13 +270,12 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     if (view.event && !selected && (loaded || loadError)) setView((v) => ({ ...v, event: null }));
   }, [view.event, selected, loaded, loadError]);
 
-  const selectEvent = useCallback((id: string) => {
-    setView((v) => ({ ...v, event: v.event === id ? null : id }));
-  }, []);
-
   const closeEvent = useCallback(() => {
     const id = view.event;
-    setView((v) => ({ ...v, event: null }));
+    // Opened from this page: step back, so Back afterwards doesn't reopen it.
+    // Opened from a shared link: there's no entry of ours to go back to.
+    if ((window.history.state as HistoryMark | null)?.grep === 'event') window.history.back();
+    else setView((v) => ({ ...v, event: null }));
     // Return focus to the event the panel was opened from.
     window.requestAnimationFrame(() => {
       const trigger = id ? document.querySelector<HTMLElement>(`[data-event-button="${CSS.escape(id)}"]`) : null;
@@ -259,10 +283,24 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     });
   }, [view.event]);
 
+  const selectEvent = useCallback(
+    (id: string) => {
+      if (view.event === id) return closeEvent();
+      // Opening the panel adds a history entry; going from one event to another reuses it.
+      pushNext.current = view.event === null;
+      setView((v) => ({ ...v, event: id }));
+    },
+    [view.event, closeEvent],
+  );
+
   const onSelect = isDesktop ? selectEvent : undefined;
   const weekMode = view.view === 'week';
   const savedMode = view.view === 'saved';
-  const setMode = (mode: ViewMode) => setView((v) => ({ ...v, view: mode, day: mode === 'week' ? (v.day ?? todayKey) : v.day }));
+  const setMode = (mode: ViewMode) => {
+    if (mode === view.view) return;
+    pushNext.current = true;
+    setView((v) => ({ ...v, view: mode }));
+  };
   const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey, lang), [results, visible, todayKey, lang]);
   const terms = useMemo(() => highlightTerms(tokenize(filters.q)), [filters.q]);
 

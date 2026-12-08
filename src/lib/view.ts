@@ -46,6 +46,15 @@ export function withView(filterQuery: string, state: ViewState): string {
   return qs ? `?${qs}` : '';
 }
 
+/**
+ * The view as it goes into a link. A week-view day that is today or already
+ * past is left out: with no day the week view shows this week, which stays
+ * right whenever the link is opened. Future days are kept.
+ */
+export function shareableView(state: ViewState, todayKey: string): ViewState {
+  return state.day && state.day <= todayKey ? { ...state, day: null } : state;
+}
+
 /** The seven date keys of a week view that starts on `first`. */
 export function weekDays(first: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(first, i));

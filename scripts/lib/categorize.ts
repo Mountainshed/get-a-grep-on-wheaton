@@ -86,6 +86,18 @@ export interface CategorizeInput {
   defaults?: Category[];
 }
 
+/**
+ * Donation drives and fundraisers, spotted in the title, the source's labels
+ * or the first sentence of the description ("Your DONATION could make a
+ * great difference this year.").
+ */
+const GIVING_DRIVE =
+  /\b(donations?|donate|fundrais\w*|(toy|food|coat|clothing|blood|book|supply|school supply) drive|toys for tots)\b/i;
+
+function firstSentence(text: string): string {
+  return text.split(/(?<=[.!?])\s|\n/, 1)[0] ?? '';
+}
+
 /** Treat curly quotes like straight ones, so "Farmers’ Market" matches. */
 function straighten(text: string): string {
   return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
@@ -113,10 +125,16 @@ export function categorize(input: CategorizeInput): Category[] {
   const hints = input.hints ?? [];
   const title = straighten(input.title);
   const focused = straighten([input.title, ...hints].join(' \n '));
-  const everything = `${focused} \n ${straighten(input.description ?? '')}`;
-  const found = new Set<Category>(input.defaults ?? []);
+  const description = straighten(input.description ?? '');
+  const everything = `${focused} \n ${description}`;
+  // A donation drive or fundraiser is Civic. It doesn't get the source's
+  // usual category (a Chamber drive isn't networking), and kids mentioned only
+  // in its description (another drive "for children") don't make it a kids' event.
+  const drive = GIVING_DRIVE.test(focused) || GIVING_DRIVE.test(firstSentence(description));
+  const found = new Set<Category>(drive ? ['Civic'] : (input.defaults ?? []));
   for (const rule of RULES) {
-    if (rule.strong.test(everything) || rule.weak?.test(focused)) found.add(rule.category);
+    const text = drive && rule.category === 'Family & Kids' ? focused : everything;
+    if (rule.strong.test(text) || rule.weak?.test(focused)) found.add(rule.category);
   }
   if (input.venue && ARTS_VENUE.test(input.venue)) found.add('Arts & Culture');
 

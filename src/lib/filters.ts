@@ -5,19 +5,10 @@
  *   ?q=jazz -virtual&chamber=1&town=wheaton,kensington&cat=free,family&src=mcpl&when=weekend
  */
 import { CATEGORIES, type Category, type GrepEvent, type Town } from './event';
-import { addDays, easternDateKey, endKey, endsAtMs, startKey, weekdayOf } from './time';
+import { addDays, easternDateKey, endsAtMs, isOpenAt, isOpenBetween, isOpenOn, startKey, weekdayOf } from './time';
 
 export const TIMEFRAMES = ['all', 'now', 'today', 'tonight', 'weekend', '30d'] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
-
-export const TIMEFRAME_LABELS: Record<Timeframe, string> = {
-  all: 'Anytime',
-  now: 'Happening now',
-  today: 'Today',
-  tonight: 'Tonight',
-  weekend: 'This weekend',
-  '30d': 'Next 30 days',
-};
 
 export const TOWN_OPTIONS: Town[] = ['Wheaton', 'Kensington', 'Silver Spring', 'Glenmont', 'Aspen Hill', 'Nearby'];
 
@@ -65,7 +56,7 @@ export function parseFilters(search: string | URLSearchParams): FilterState {
   const catSlugs = new Set(listParam(params, 'cat'));
   const when = params.get('when') as Timeframe | null;
   return {
-    q: (params.get('q') ?? '').slice(0, 200),
+    q: (params.get('q') ?? '').slice(0, MAX_QUERY_LENGTH),
     chamber: params.get('chamber') === '1',
     towns: TOWN_OPTIONS.filter((t) => townSlugs.has(townSlug(t))),
     categories: CATEGORIES.filter((c) => catSlugs.has(CATEGORY_SLUGS[c])),
@@ -158,7 +149,12 @@ export type SearchableEvent = Pick<
   | 'start_date'
   | 'end_date'
   | 'all_day'
+  | 'daily_hours'
+  | 'closed_dates'
 >;
+
+/** The longest search kept in the URL; the search box stops at the same length. */
+export const MAX_QUERY_LENGTH = 200;
 
 /**
  * Almost every event is posted in English. So that a search in Spanish still
@@ -280,11 +276,19 @@ export function timeframeRange(when: Timeframe, todayKey: string): { from: strin
 
 /**
  * "Tonight": timed events today that start at 5 PM or later, or that are
- * still going at 6 PM. All-day listings (exhibits, seasons) have no hours,
- * so they are left out rather than guessed at.
+ * still going at 6 PM. Runs of days count when their daily hours reach the
+ * evening; all-day listings without hours are left out rather than guessed at.
  */
-export function isTonight(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>, todayKey: string): boolean {
-  if (event.all_day) return false;
+export function isTonight(
+  event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day' | 'daily_hours' | 'closed_dates'>,
+  todayKey: string,
+): boolean {
+  if (event.all_day) {
+    // A run of days with known hours (a light show from 5 PM, a rink open to 10 PM).
+    const hours = event.daily_hours;
+    if (!hours || !isOpenOn(event, todayKey)) return false;
+    return hours.start >= '17:00' || hours.end === null || hours.end > '18:00' || hours.end < hours.start;
+  }
   const start = startKey(event);
   if (start > todayKey) return false;
   if (start === todayKey && event.start_date.slice(11, 16) >= '17:00') return true;
@@ -306,9 +310,11 @@ export function filterEvents<T extends SearchableEvent>(events: T[], state: Filt
     if (towns.size && !towns.has(e.town)) return false;
     if (state.categories.length && !state.categories.every((c) => e.categories.includes(c))) return false;
     if (sources.size && !sources.has(e.source_id)) return false;
-    if (range && (startKey(e) > range.to || endKey(e) < range.from)) return false;
-    // "Happening now": already started (events that have ended are dropped above).
-    if (state.when === 'now' && Date.parse(e.start_date) > nowMs) return false;
+    if (range && !isOpenBetween(e, range.from, range.to)) return false;
+    // "Happening now": timed events that have started (ended ones are dropped
+    // above), and runs of days that are open at this hour. All-day listings
+    // without hours are left out: there's no telling if they're open now.
+    if (state.when === 'now' && (e.all_day ? !isOpenAt(e, now) : Date.parse(e.start_date) > nowMs)) return false;
     if (state.when === 'tonight' && !isTonight(e, todayKey)) return false;
     return matchesQuery(e, tokens);
   });
@@ -358,15 +364,24 @@ export function isPickActive(state: FilterState, pick: QuickPick): boolean {
   return (pick.patch.categories ?? []).every((c) => state.categories.includes(c));
 }
 
-/** Apply a quick pick, or undo it if it is already on. Other filters stay as they are. */
+/**
+ * Apply a quick pick, or undo it if it is already on. Other filters stay as
+ * they are: a pick's categories are added to the ones already chosen
+ * (Civic + Outdoors), and turning it off removes only the pick's own.
+ */
 export function togglePick(state: FilterState, pick: QuickPick): FilterState {
+  const own = pick.patch.categories ?? [];
   if (isPickActive(state, pick)) {
-    const drop = new Set(pick.patch.categories ?? []);
     return {
       ...state,
       when: pick.patch.when ? 'all' : state.when,
-      categories: state.categories.filter((c) => !drop.has(c)),
+      categories: state.categories.filter((c) => !own.includes(c)),
     };
   }
-  return { ...state, ...pick.patch };
+  const chosen = new Set([...state.categories, ...own]);
+  return {
+    ...state,
+    when: pick.patch.when ?? state.when,
+    categories: CATEGORIES.filter((c) => chosen.has(c)),
+  };
 }

@@ -51,11 +51,12 @@ export function weekDays(first: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(first, i));
 }
 
-type DatedEvent = Pick<SearchableEvent, 'start_date' | 'end_date' | 'all_day'>;
+type DatedEvent = Pick<SearchableEvent, 'start_date' | 'end_date' | 'all_day' | 'closed_dates'>;
 
 /**
  * Events on one day: those that start that day, and longer ones that began
  * earlier and are still running (exhibits, light shows, skating seasons).
+ * A run's closed days (Garden of Lights on December 24) are left out.
  */
 export function eventsOnDay<T extends DatedEvent>(events: T[], day: string): { starting: T[]; running: T[] } {
   const starting: T[] = [];
@@ -63,7 +64,7 @@ export function eventsOnDay<T extends DatedEvent>(events: T[], day: string): { s
   for (const e of events) {
     const start = startKey(e);
     if (start === day) starting.push(e);
-    else if (start < day && endKey(e) >= day) running.push(e);
+    else if (start < day && endKey(e) >= day && !(e.closed_dates ?? []).includes(day)) running.push(e);
   }
   return { starting, running };
 }

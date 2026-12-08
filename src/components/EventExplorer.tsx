@@ -7,6 +7,7 @@ import {
   QUICK_PICKS,
   TIMEFRAMES,
   TOWN_OPTIONS,
+  MAX_QUERY_LENGTH,
   filterEvents,
   highlightTerms,
   isDefault,
@@ -16,8 +17,9 @@ import {
   togglePick,
   tokenize,
   type FilterState,
+  type Timeframe,
 } from '../lib/filters';
-import { addDays, easternDateKey, formatDayLong, startKey } from '../lib/time';
+import { addDays, easternDateKey, endsAtMs, formatDayLong, startKey } from '../lib/time';
 import { SAVED_KEY, loadSaved, parseSaved, savedCalendar, storeSaved, toggleSaved } from '../lib/saved';
 import { DEFAULT_VIEW, parseView, withView, type ViewMode, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
@@ -264,10 +266,14 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey, lang), [results, visible, todayKey, lang]);
   const terms = useMemo(() => highlightTerms(tokenize(filters.q)), [filters.q]);
 
-  // Facet counts: how many results each option would give, holding the other filters fixed.
+  // Facet counts: how many events match each option, with the other filters as they are.
+  // Towns and sources count that one option ("Kensington 75"), like a shop's filters.
+  // The week view ignores "When", so its counts do too.
   const counts = useMemo(() => {
-    const count = (patch: Partial<FilterState>) => filterEvents(events, { ...filters, ...patch }, now).length;
+    const base: FilterState = view.view === 'week' ? { ...filters, when: 'all' } : filters;
+    const count = (patch: Partial<FilterState>) => filterEvents(events, { ...base, ...patch }, now).length;
     return {
+      when: Object.fromEntries(TIMEFRAMES.map((tf) => [tf, count({ when: tf })])) as Record<Timeframe, number>,
       chamber: count({ chamber: true }),
       towns: Object.fromEntries(TOWN_OPTIONS.map((t) => [t, count({ towns: [t] })])) as Record<Town, number>,
       categories: Object.fromEntries(
@@ -275,7 +281,19 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       ) as Record<Category, number>,
       sources: Object.fromEntries(sources.map((s) => [s.id, count({ sources: [s.id] })])) as Record<string, number>,
     };
-  }, [events, filters, now, sources]);
+  }, [events, filters, now, sources, view.view]);
+
+  // The header's "N upcoming events" was counted when the page was built; keep it current.
+  const upcomingCount = useMemo(() => filterEvents(events, DEFAULT_FILTERS, now).length, [events, now]);
+  useEffect(() => {
+    if (!loaded) return;
+    document.querySelectorAll('[data-upcoming-count]').forEach((el) => {
+      el.textContent = String(upcomingCount);
+    });
+  }, [loaded, upcomingCount]);
+
+  // A shared link can open an event that has since ended: say so, and offer nothing for it.
+  const selectedEnded = selected !== null && endsAtMs(selected) < now.getTime();
 
   async function share() {
     const url = window.location.href;
@@ -322,6 +340,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             spellCheck={false}
             enterKeyHint="search"
             placeholder={t.placeholder}
+            maxLength={MAX_QUERY_LENGTH}
             value={filters.q}
             onChange={(e) => update({ q: e.target.value })}
             onKeyDown={(e) => {
@@ -354,8 +373,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
           <SlidersHorizontal aria-hidden="true" size={15} /> {t.filters}
           {activeFilterCount > 0 && (
             <span className="rounded-full bg-civic px-1.5 text-xs font-semibold text-on-civic">
+              <span className="sr-only">, </span>
               {activeFilterCount}
-              <span className="sr-only">{t.activeSuffix}</span>
+              <span className="sr-only">{t.activeSuffix(activeFilterCount)}</span>
             </span>
           )}
         </button>
@@ -408,7 +428,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         <FilterRow label={t.rows.when}>
           {TIMEFRAMES.map((tf) => (
             <button key={tf} type="button" className="chip" aria-pressed={filters.when === tf} onClick={() => update({ when: tf })}>
-              {ui.timeframes[tf]}
+              {ui.timeframes[tf]} {tf !== 'all' && <span className="chip-count">{counts.when[tf]}</span>}
             </button>
           ))}
         </FilterRow>
@@ -543,6 +563,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 event={event}
                 terms={terms}
                 ongoing={group.ongoing}
+                todayKey={todayKey}
                 selected={event.id === view.event}
                 onSelect={onSelect}
                 saved={savedSet.has(event.id)}
@@ -660,8 +681,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 {label}
                 {target === 'saved' && savedResults.length > 0 && (
                   <span className="absolute top-1.5 left-1/2 ml-2">
+                    <span className="sr-only">, </span>
                     {savedBadge}
-                    <span className="sr-only">{t.tabBadge}</span>
+                    <span className="sr-only">{t.tabBadge(savedResults.length)}</span>
                   </span>
                 )}
               </button>
@@ -686,7 +708,14 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       {/* Event details: the right-hand column on desktop, above the results on smaller screens. */}
       {selected && (
         <div className="explorer-right">
-          <EventDetail event={selected} onClose={closeEvent} saved={savedSet.has(selected.id)} onToggleSave={toggleSave} />
+          <EventDetail
+            event={selected}
+            onClose={closeEvent}
+            saved={savedSet.has(selected.id)}
+            onToggleSave={toggleSave}
+            ended={selectedEnded}
+            todayKey={todayKey}
+          />
         </div>
       )}
 

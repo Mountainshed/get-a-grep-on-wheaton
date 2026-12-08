@@ -5,8 +5,8 @@
  */
 import * as cheerio from 'cheerio';
 import type { DateTime } from 'luxon';
-import { parseHumanDate, parseTimeRange, resolveDayAndTime } from '../../lib/dates.ts';
-import { absoluteUrl, cleanWhitespace } from '../../lib/text.ts';
+import { parseHumanDate, parseShowtimes, parseTimeRange, resolveDayAndTime, type TimeRange } from '../../lib/dates.ts';
+import { absoluteUrl, cleanWhitespace, htmlToText } from '../../lib/text.ts';
 import type { RawEvent, SourceContext } from '../types.ts';
 
 /** Ranges up to this many days with a daily time become one event per day. */
@@ -131,13 +131,15 @@ interface Occurrence {
   start: DateTime;
   end: DateTime | null;
   allDay: boolean;
-  note: string | null;
+  /** Longer runs with a daily time ("8am - 4pm"): the hours on each day. */
+  dailyHours: TimeRange | null;
 }
 
 /**
  * Turn one datelist entry into occurrences.
  * "Mon, Dec 7, 2026 - Tue, Dec 8, 2026" + "6pm - 9pm" → one event per day.
- * Longer ranges ("exhibit runs all month") → one all-day, multi-day event.
+ * Longer ranges ("exhibit runs all month") → one all-day, multi-day event,
+ * which keeps its daily hours when the entry gives them.
  */
 export function expandDateEntry(entry: CtyCmsDateEntry): Occurrence[] {
   const halves = entry.dateText.split(/\s+[-–]\s+/);
@@ -148,45 +150,51 @@ export function expandDateEntry(entry: CtyCmsDateEntry): Occurrence[] {
 
   if (!last || last <= first) {
     const t = resolveDayAndTime(first, range);
-    return [{ ...t, note: null }];
+    return [{ ...t, dailyHours: null }];
   }
   const spanDays = Math.round(last.diff(first, 'days').days);
   if (range && spanDays < MAX_DAILY_EXPANSION_DAYS) {
     return Array.from({ length: spanDays + 1 }, (_, i) => ({
       ...resolveDayAndTime(first.plus({ days: i }), range),
-      note: null,
+      dailyHours: null,
     }));
   }
-  return [
-    {
-      start: first,
-      end: last,
-      allDay: true,
-      note: entry.timeText ? `Hours: ${entry.timeText}` : null,
-    },
-  ];
+  return [{ start: first, end: last, allDay: true, dailyHours: range }];
 }
 
 export function ctyCmsToRawEvents(detail: CtyCmsDetail, url: string, ctx: Pick<SourceContext, 'now' | 'horizon'>): RawEvent[] {
   const today = ctx.now.startOf('day');
+  const text = htmlToText(detail.descriptionHtml);
   const events: RawEvent[] = [];
+  const add = (occ: Occurrence) => {
+    const lastMoment = occ.allDay ? (occ.end ?? occ.start).endOf('day') : (occ.end ?? occ.start);
+    if (lastMoment < today || occ.start > ctx.horizon) return;
+    events.push({
+      title: detail.title,
+      description: detail.descriptionHtml,
+      start: occ.start,
+      end: occ.end,
+      allDay: occ.allDay,
+      dailyHours: occ.dailyHours,
+      venueName: detail.venueName,
+      address: detail.address,
+      url,
+      categoryHints: detail.tags,
+      imageUrl: detail.imageUrl,
+    });
+  };
   for (const entry of detail.dates) {
     for (const occ of expandDateEntry(entry)) {
-      const lastMoment = occ.allDay ? (occ.end ?? occ.start).endOf('day') : (occ.end ?? occ.start);
-      if (lastMoment < today || occ.start > ctx.horizon) continue;
-      const description = [occ.note ? `<p>${occ.note}</p>` : '', detail.descriptionHtml].join('\n');
-      events.push({
-        title: detail.title,
-        description,
-        start: occ.start,
-        end: occ.end,
-        allDay: occ.allDay,
-        venueName: detail.venueName,
-        address: detail.address,
-        url,
-        categoryHints: detail.tags,
-        imageUrl: detail.imageUrl,
-      });
+      // A run of dates with no time ("Dec 5 - Dec 12") whose description lists
+      // the performances: list each performance instead of every day of the run.
+      if (occ.allDay && occ.end && !occ.dailyHours) {
+        const shows = parseShowtimes(text, occ.start, occ.end);
+        if (new Set(shows.map((s) => s.toISODate())).size >= 2) {
+          for (const start of shows) add({ start, end: null, allDay: false, dailyHours: null });
+          continue;
+        }
+      }
+      add(occ);
     }
   }
   return events;

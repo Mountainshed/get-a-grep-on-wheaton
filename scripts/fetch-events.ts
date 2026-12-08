@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 import type { DateTime } from 'luxon';
 import type { EventsFile, GrepEvent, SourceStatus, SyncStatus } from '../src/lib/event.ts';
 import { nowInZone, toIso } from './lib/dates.ts';
-import { dedupeAcrossSources, dedupeById } from './lib/dedupe.ts';
+import { dedupeAcrossSources, dedupeById, dedupeRuns } from './lib/dedupe.ts';
 import { createHttpClient } from './lib/http.ts';
 import { normalizeEvent } from './lib/normalize.ts';
 import {
@@ -70,7 +70,7 @@ async function runAdapter(
       .map((r) => normalizeEvent(r, adapter, seenAt))
       .filter((e): e is GrepEvent => e !== null)
       .filter((e) => !isPast(e, now) && e.start_date <= toIso(horizon));
-    return { adapter, events: dedupeById(normalized), error: null, durationMs: Date.now() - started };
+    return { adapter, events: dedupeRuns(dedupeById(normalized)), error: null, durationMs: Date.now() - started };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { adapter, events: null, error: message, durationMs: Date.now() - started };

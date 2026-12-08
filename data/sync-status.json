@@ -1,6 +1,6 @@
 {
-  "last_synced_at": "2026-12-07T18:30:37-05:00",
-  "total_events": 359,
+  "last_synced_at": "2026-12-07T23:29:34-05:00",
+  "total_events": 363,
   "sources": [
     {
       "id": "wk-chamber",
@@ -37,9 +37,9 @@
       "ok": true,
       "event_count": 30,
       "error": null,
-      "last_attempt_at": "2026-12-07T18:30:37-05:00",
-      "last_success_at": "2026-12-07T18:30:37-05:00",
-      "duration_ms": 44634
+      "last_attempt_at": "2026-12-07T23:29:34-05:00",
+      "last_success_at": "2026-12-07T23:29:34-05:00",
+      "duration_ms": 44604
     },
     {
       "id": "mcpl",
@@ -74,11 +74,11 @@
       "is_chamber": false,
       "enabled": true,
       "ok": true,
-      "event_count": 87,
+      "event_count": 91,
       "error": null,
-      "last_attempt_at": "2026-12-07T18:18:03-05:00",
-      "last_success_at": "2026-12-07T18:18:03-05:00",
-      "duration_ms": 83166
+      "last_attempt_at": "2026-12-07T23:29:34-05:00",
+      "last_success_at": "2026-12-07T23:29:34-05:00",
+      "duration_ms": 83996
     }
   ]
 }

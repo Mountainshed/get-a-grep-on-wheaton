@@ -10,7 +10,13 @@
  * adapter uses only the facility and event pages, which are allowed.
  */
 import * as cheerio from 'cheerio';
-import { parseHumanDate, parseTimeRange, resolveDayAndTime } from '../../lib/dates.ts';
+import {
+  parseClosedDates,
+  parseHumanDate,
+  parseOpeningTime,
+  parseTimeRange,
+  resolveDayAndTime,
+} from '../../lib/dates.ts';
 import { absoluteUrl, oneLine } from '../../lib/text.ts';
 import type { Town } from '../../../src/lib/event.ts';
 import type { RawEvent, SourceContext } from '../types.ts';
@@ -50,7 +56,27 @@ export interface ParksDetail {
   locationText: string | null;
   dateText: string | null;
   timeText: string | null;
+  /** The "Age Range" line, e.g. "Ages 3 to 5". */
+  ageText: string | null;
   imageUrl: string | null;
+}
+
+/**
+ * Turn an age range into the age labels the categorizer understands:
+ * "Ages 3 to 5" → Kids, "Ages 13-17" → Teens, "Ages 18 and up" → Adults.
+ * Ranges that span children and adults ("All ages", "Ages 5+") say nothing.
+ */
+export function ageHints(ageText: string | null): string[] {
+  if (!ageText) return [];
+  if (/all ages/i.test(ageText)) return [];
+  const nums = [...ageText.matchAll(/\d+/g)].map((m) => Number(m[0]));
+  if (nums.length === 0) return [];
+  const min = nums[0];
+  const max = nums.length > 1 ? nums[1] : /\+|and (up|older|over)/i.test(ageText) ? Infinity : min;
+  if (max <= 12) return ['Kids'];
+  if (max <= 17) return min <= 12 ? ['Kids', 'Teens'] : ['Teens'];
+  if (min >= 18) return ['Adults'];
+  return [];
 }
 
 export function parseParksDetail(html: string): ParksDetail {
@@ -59,6 +85,11 @@ export function parseParksDetail(html: string): ParksDetail {
   content.find('img').remove();
   const location = $('.single-events-info-bar .location .content').first().clone();
   location.find('strong').parent().remove();
+  const age = $('.single-events-info-bar .content')
+    .filter((_, el) => /age range/i.test($(el).find('strong').text()))
+    .first()
+    .clone();
+  age.find('strong').parent().remove();
   return {
     descriptionHtml: content.html()?.trim() ?? '',
     categories: $('.meta-cat-list .item')
@@ -68,6 +99,7 @@ export function parseParksDetail(html: string): ParksDetail {
     locationText: oneLine(location.text()) || null,
     dateText: oneLine($('.single-events-info-bar .date').first().text()) || null,
     timeText: oneLine($('.single-events-info-bar .time').first().text()) || null,
+    ageText: oneLine(age.text()) || null,
     imageUrl: $('meta[property="og:image"]').attr('content') ?? null,
   };
 }
@@ -94,7 +126,7 @@ export function parksToRaw(listing: ParksListing, detail: ParksDetail | null, fa
     address: atFacility ? facility.address : null,
     town: atFacility ? facility.town : null,
     url: listing.url,
-    categoryHints: detail?.categories ?? [],
+    categoryHints: [...(detail?.categories ?? []), ...ageHints(detail?.ageText ?? null)],
     isFree: detail ? detail.categories.some((c) => /^free$/i.test(c)) : null,
     imageUrl: detail?.imageUrl ?? null,
   };
@@ -123,23 +155,31 @@ const SEASON_RANGE = new RegExp(
 );
 
 /** The first "Month D, YYYY to Month D, YYYY" range in the page text, or null. */
-export function parseSeasonDates(html: string): { start: string; end: string } | null {
+export function parseSeasonDates(html: string): { start: string; end: string; text: string } | null {
   const text = cheerio.load(html)('main, body').first().text().replace(/\s+/g, ' ');
   const m = SEASON_RANGE.exec(text);
   if (!m) return null;
-  return { start: `${m[1]} ${m[2]}, ${m[3]}`, end: `${m[4]} ${m[5]}, ${m[6]}` };
+  return { start: `${m[1]} ${m[2]}, ${m[3]}`, end: `${m[4]} ${m[5]}, ${m[6]}`, text };
 }
 
-export function seasonToRaw(season: ParksSeason, dates: { start: string; end: string }): RawEvent | null {
+/**
+ * One all-day event spanning the season. The page's own text also gives the
+ * days it is closed ("Closed November 23-26, December 24-25, and January 1")
+ * and when it opens each day ("Timed entry tickets starting at 5 p.m.").
+ */
+export function seasonToRaw(season: ParksSeason, dates: { start: string; end: string; text?: string }): RawEvent | null {
   const start = parseHumanDate(dates.start);
   const end = parseHumanDate(dates.end);
   if (!start || !end || end < start) return null;
+  const opening = dates.text ? parseOpeningTime(dates.text) : null;
   return {
     title: season.title,
     description: season.description,
     start,
     end,
     allDay: true,
+    dailyHours: opening ? { start: opening, end: null } : null,
+    closedDates: dates.text ? parseClosedDates(dates.text, start, end) : [],
     venueName: season.venueName,
     address: season.address,
     town: season.town,
@@ -156,7 +196,9 @@ export async function fetchParksSeasons(ctx: SourceContext, seasons: ParksSeason
       const dates = parseSeasonDates(await ctx.http.getText(season.url));
       const raw = dates ? seasonToRaw(season, dates) : null;
       if (raw && raw.end && raw.end >= ctx.now.startOf('day') && raw.start <= ctx.horizon) events.push(raw);
-      ctx.log(`${season.title}: ${dates ? `${dates.start} to ${dates.end}` : 'no season dates found on the page'}`);
+      ctx.log(
+        `${season.title}: ${dates ? `${dates.start} to ${dates.end}, ${raw?.closedDates?.length ?? 0} closed days` : 'no season dates found on the page'}`,
+      );
     } catch (err) {
       ctx.log(`season page failed (${season.title}): ${(err as Error).message}`);
     }

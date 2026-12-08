@@ -127,3 +127,89 @@ export function resolveDayAndTime(day: DateTime, range: TimeRange | null): Resol
   if (end && end <= start) end = end.plus({ days: 1 });
   return { start, end, allDay: false };
 }
+
+const MONTH_INDEX: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+const MONTH_WORD = String.raw`(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?`;
+const CLOCK_WORD = String.raw`(?:\d{1,2}(?::\d{2})?\s*[ap]\.?\s*m\.?|noon)`;
+
+/** A month and day inside a run of dates: the year is the run's, or the next one if the run crosses New Year. */
+function dayInRun(month: number, day: number, first: DateTime): DateTime | null {
+  let dt = DateTime.fromObject({ year: first.year, month, day }, { zone: ZONE });
+  if (!dt.isValid) return null;
+  if (dt < first.startOf('day')) dt = dt.plus({ years: 1 });
+  return dt;
+}
+
+const SHOWTIME = new RegExp(
+  String.raw`\b${MONTH_WORD}\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+at\s+(${CLOCK_WORD}(?:\s*(?:,|&|\band\b)\s*(?:and\s+)?${CLOCK_WORD})*)`,
+  'gi',
+);
+
+/**
+ * Performance times written out in a description of a run of dates:
+ * "Performances Dec 5 at 2 PM and 7 PM, Dec 6 at 1 PM, Dec 10 at 6 PM".
+ * Only times inside the run (first to last day) count. Returns them sorted.
+ */
+export function parseShowtimes(text: string, first: DateTime, last: DateTime): DateTime[] {
+  const found = new Map<number, DateTime>();
+  for (const match of text.matchAll(SHOWTIME)) {
+    const day = dayInRun(MONTH_INDEX[match[1].toLowerCase()], Number(match[2]), first);
+    if (!day || day > last.endOf('day')) continue;
+    for (const piece of match[3].split(/\s*(?:,|&|\band\b)\s*/i)) {
+      const clock = piece.trim() ? parseClockTime(piece.replace(/\s+/g, ' ')) : null;
+      if (clock) {
+        const start = atTime(day, clock);
+        found.set(start.toMillis(), start);
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => a.toMillis() - b.toMillis());
+}
+
+const CLOSED_LIST = new RegExp(
+  String.raw`\bclosed(?:\s+on)?:?\s+((?:(?:and\s+)?(?:${MONTH_WORD}\s+)?\d{1,2}(?:\s*(?:-|–|to)\s*\d{1,2})?(?:\s*,\s*|\s+)?)+)`,
+  'gi',
+);
+
+/**
+ * Days a season is closed, from text like "Closed November 23-26, December
+ * 24-25, and January 1." Days outside the season (first to last) are
+ * dropped. Returns YYYY-MM-DD strings, sorted.
+ */
+export function parseClosedDates(text: string, first: DateTime, last: DateTime): string[] {
+  const days = new Set<string>();
+  for (const match of text.matchAll(CLOSED_LIST)) {
+    let month: number | null = null;
+    const part = new RegExp(String.raw`(?:${MONTH_WORD}\s+)?(\d{1,2})(?:\s*(?:-|–|to)\s*(\d{1,2}))?`, 'gi');
+    for (const item of match[1].matchAll(part)) {
+      if (item[1]) month = MONTH_INDEX[item[1].toLowerCase()];
+      if (!month) continue;
+      const from = Number(item[2]);
+      const to = item[3] ? Number(item[3]) : from;
+      for (let d = from; d <= to; d++) {
+        const day = dayInRun(month, d, first);
+        if (day && day <= last.endOf('day')) days.add(day.toFormat('yyyy-MM-dd'));
+      }
+    }
+  }
+  return [...days].sort();
+}
+
+/** The first "starting at 5 p.m." / "opens at 10am" / "beginning at noon" in a text. */
+export function parseOpeningTime(text: string): ClockTime | null {
+  const match = new RegExp(String.raw`\b(?:starting|beginning|opens?|from)\s+at\s+(${CLOCK_WORD})`, 'i').exec(text);
+  return match ? parseClockTime(match[1].replace(/\s+/g, ' ')) : null;
+}

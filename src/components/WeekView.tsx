@@ -1,7 +1,7 @@
 import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ClientEvent } from '../lib/data';
-import { addDays, dateTile, endKey, formatDayLong, formatDayShort, formatWhen } from '../lib/time';
+import { addDays, dateTile, endKey, formatDailyHours, formatDayLong, formatDayShort, formatWhen } from '../lib/time';
 import { eventsOnDay, startCounts, weekDays } from '../lib/view';
 import { CategoryTag, ChamberBadge, SaveButton, useContentLang } from './EventCard';
 import { useLang, useT } from '../i18n/react';
@@ -103,6 +103,7 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
           );
         })}
       </div>
+      <p className="mt-2 text-xs text-ink-soft">{t.countsHint}</p>
 
       <h3 className="mt-6 text-lg font-bold" aria-live="polite">
         {shown === todayKey ? `${ui.explorer.today} · ` : ''}
@@ -141,7 +142,9 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
             {running.map((event) => (
               <li key={event.id} className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2">
                 <EventTitle event={event} onSelect={onSelect} selected={event.id === selectedId} className="font-semibold" />
-                <span className="font-mono text-xs text-ink-soft">{t.through(formatDayShort(endKey(event), lang))}</span>
+                <span className="font-mono text-xs text-ink-soft">
+                  {[t.through(formatDayShort(endKey(event), lang)), formatDailyHours(event, lang)].filter(Boolean).join(' · ')}
+                </span>
               </li>
             ))}
           </ul>

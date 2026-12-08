@@ -84,7 +84,7 @@ export const WHEATON_FACILITIES: ParksFacility[] = [
   {
     name: 'Meadowside Nature Center',
     url: 'https://montgomeryparks.org/parks-and-trails/rock-creek-regional-park/meadowside-nature-center/',
-    address: null,
+    address: '5100 Meadowside Lane, Rockville, MD 20855',
     town: 'Nearby',
   },
   {

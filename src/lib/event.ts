@@ -37,6 +37,15 @@ export interface GrepEvent {
    */
   end_date: string | null;
   all_day: boolean;
+  /**
+   * Multi-day all-day events only: the hours it is open each day, as local
+   * "HH:MM" clock times, when the source gives them ("8am - 4pm" every day of
+   * a course; "from 5 PM" for a light show). end is null when only the
+   * opening time is known. Absent when unknown.
+   */
+  daily_hours?: { start: string; end: string | null };
+  /** Multi-day all-day events only: days in the range (YYYY-MM-DD) when it is closed. */
+  closed_dates?: string[];
   timezone: typeof TIMEZONE;
   venue_name: string | null;
   address: string | null;

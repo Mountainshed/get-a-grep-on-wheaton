@@ -21,6 +21,7 @@ const en = {
     ogLocale: 'en_US',
   },
   skipToEvents: 'Skip to events',
+  skipToContent: 'Skip to main content',
   header: {
     towns: 'Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill',
     tagline:
@@ -65,6 +66,7 @@ const en = {
     syncedBefore: 'Last synced',
     syncedAfter: '(Eastern). Events come from these public calendars; always confirm details with the organizer.',
     eventCount: (n: number) => `${n} ${plural(n, 'event', 'events')}`,
+    updated: (when: string) => `updated ${when}`,
     stale: (when: string) => `couldn't update; showing events from ${when}`,
     paused: 'paused',
     independent: 'Get a GREP on WHEATON is an independent community project, not affiliated with the organizations above.',
@@ -86,7 +88,7 @@ const en = {
     ] as [string, string],
     quickPicks: 'Quick picks',
     filters: 'Filters',
-    activeSuffix: ' active',
+    activeSuffix: (_n: number) => ' active',
     chamberChip: 'Chamber',
     chamberEventsFull: 'Chamber of Commerce events',
     chamberEventsShort: 'Chamber events',
@@ -102,7 +104,9 @@ const en = {
     count: (n: number, mode: 'all' | 'match' | 'saved') =>
       mode === 'saved'
         ? plural(n, 'saved event', 'saved events')
-        : `${plural(n, 'event', 'events')}${mode === 'match' ? ' match' : ''}`,
+        : mode === 'match'
+          ? plural(n, 'event matches', 'events match')
+          : plural(n, 'event', 'events'),
     loading: ' · loading all events…',
     offline: (n: number) => ` · showing the first ${n} only (offline?)`,
     share: 'Share',
@@ -112,7 +116,7 @@ const en = {
     showAs: 'Show events as',
     views: { list: 'List', week: 'Week', saved: 'Saved' },
     tabs: { label: 'Sections', list: 'Events', week: 'Week', saved: 'Saved', chamber: 'Chamber', new: 'New here' },
-    tabBadge: ' events',
+    tabBadge: (n: number) => plural(n, ' event', ' events'),
     today: 'Today',
     tomorrow: 'Tomorrow',
     ongoing: 'Ongoing: started earlier, still running',
@@ -136,6 +140,7 @@ const en = {
     save: 'Save',
     calendar: 'Calendar',
     eventPage: 'Event page',
+    closedToday: 'Closed today',
     addToCalendarLabel: (title: string) => `Add “${title}” to your calendar`,
     eventPageLabel: (title: string, source: string) => `Event page for “${title}” on ${source} (opens in a new tab)`,
   },
@@ -153,12 +158,19 @@ const en = {
     eventPageOn: (source: string) => `Event page on ${source}`,
     copyLink: 'Copy link to this event',
     englishNote: '',
+    hours: 'Hours',
+    closed: (days: string) => `Closed ${days}`,
+    checkSchedule: 'Days and times vary. Check the event page before you go.',
+    placeUnknown: 'Not listed here. See the event page.',
+    ended: 'This event is over.',
+    endedBody: 'It stays here so shared links keep working, but it can no longer be saved or added to a calendar.',
   },
   week: {
     thisWeek: 'This week',
     previous: 'Previous week',
     next: 'Next week',
     pickDay: 'Pick a day',
+    countsHint: 'Each number counts the events that start that day.',
     todayTile: 'TODAY',
     todaySr: ' (today),',
     events: (n: number) => plural(n, 'event', 'events'),
@@ -202,6 +214,7 @@ const es: Dictionary = {
     ogLocale: 'es_US',
   },
   skipToEvents: 'Saltar a los eventos',
+  skipToContent: 'Saltar al contenido principal',
   header: {
     towns: 'Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill',
     tagline:
@@ -248,6 +261,7 @@ const es: Dictionary = {
     syncedAfter:
       '(hora del Este). Los eventos vienen de estos calendarios públicos; confirme siempre los detalles con el organizador.',
     eventCount: (n: number) => `${n} ${plural(n, 'evento', 'eventos')}`,
+    updated: (when: string) => `actualizado ${when}`,
     stale: (when: string) => `no se pudo actualizar; se muestran los eventos del ${when}`,
     paused: 'en pausa',
     independent:
@@ -270,7 +284,7 @@ const es: Dictionary = {
     ] as [string, string],
     quickPicks: 'Atajos',
     filters: 'Filtros',
-    activeSuffix: ' activos',
+    activeSuffix: (n: number) => plural(n, ' filtro activo', ' filtros activos'),
     chamberChip: 'Cámara',
     chamberEventsFull: 'Eventos de la Cámara de Comercio',
     chamberEventsShort: 'Eventos de la Cámara',
@@ -296,7 +310,7 @@ const es: Dictionary = {
     showAs: 'Mostrar eventos como',
     views: { list: 'Lista', week: 'Semana', saved: 'Guardados' },
     tabs: { label: 'Secciones', list: 'Eventos', week: 'Semana', saved: 'Guardados', chamber: 'Cámara', new: 'Bienvenida' },
-    tabBadge: ' eventos',
+    tabBadge: (n: number) => plural(n, ' evento', ' eventos'),
     today: 'Hoy',
     tomorrow: 'Mañana',
     ongoing: 'En curso: empezaron antes y siguen',
@@ -320,6 +334,7 @@ const es: Dictionary = {
     save: 'Guardar',
     calendar: 'Calendario',
     eventPage: 'Página',
+    closedToday: 'Cerrado hoy',
     addToCalendarLabel: (title: string) => `Agregar “${title}” a su calendario`,
     eventPageLabel: (title: string, source: string) =>
       `Página del evento “${title}” en ${source} (se abre en una pestaña nueva)`,
@@ -338,12 +353,20 @@ const es: Dictionary = {
     eventPageOn: (source: string) => `Página del evento en ${source}`,
     copyLink: 'Copiar enlace a este evento',
     englishNote: 'Publicado en inglés por el organizador.',
+    hours: 'Horario',
+    closed: (days: string) => `Cerrado: ${days}`,
+    checkSchedule: 'Los días y horarios varían. Consulte la página del evento antes de ir.',
+    placeUnknown: 'No aparece aquí. Consulte la página del evento.',
+    ended: 'Este evento ya terminó.',
+    endedBody:
+      'Se mantiene aquí para que los enlaces compartidos sigan funcionando, pero ya no se puede guardar ni agregar a un calendario.',
   },
   week: {
     thisWeek: 'Esta semana',
     previous: 'Semana anterior',
     next: 'Semana siguiente',
     pickDay: 'Elija un día',
+    countsHint: 'Cada número indica los eventos que empiezan ese día.',
     todayTile: 'HOY',
     todaySr: ' (hoy),',
     events: (n: number) => plural(n, 'evento', 'eventos'),

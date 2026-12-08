@@ -2,7 +2,7 @@ import { CalendarPlus, ExternalLink, Heart, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { highlight } from '../lib/filters';
-import { dateTile, endKey, formatDayShort, formatWhen, startKey } from '../lib/time';
+import { dateTile, endKey, formatDailyHours, formatDayShort, formatWhen, startKey } from '../lib/time';
 import { useLang, useT } from '../i18n/react';
 import type { Category } from '../lib/event';
 
@@ -99,9 +99,20 @@ interface Props {
   onSelect?: (id: string) => void;
   saved?: boolean;
   onToggleSave?: (id: string) => void;
+  /** Today (YYYY-MM-DD, Eastern): runs of days show "Closed today" on their closed days. */
+  todayKey?: string;
 }
 
-export default function EventCard({ event, terms, ongoing = false, selected = false, onSelect, saved = false, onToggleSave }: Props) {
+export default function EventCard({
+  event,
+  terms,
+  ongoing = false,
+  selected = false,
+  onSelect,
+  saved = false,
+  onToggleSave,
+  todayKey,
+}: Props) {
   const [expanded, setExpanded] = useState(false);
   const lang = useLang();
   const t = useT();
@@ -109,7 +120,11 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
   const longDescription = event.description.length > 160;
   const titleId = `event-${event.id}`;
-  const when = ongoing ? t.chamber.through(formatDayShort(endKey(event), lang)) : formatWhen(event, lang);
+  const hours = formatDailyHours(event, lang);
+  const when = ongoing
+    ? [t.chamber.through(formatDayShort(endKey(event), lang)), hours].filter(Boolean).join(' · ')
+    : formatWhen(event, lang);
+  const closedToday = todayKey !== undefined && (event.closed_dates ?? []).includes(todayKey);
 
   return (
     <article
@@ -123,10 +138,15 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="font-semibold text-civic">{when}</span>
+          {closedToday && (
+            <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs font-semibold text-ink">
+              {t.card.closedToday}
+            </span>
+          )}
           {event.is_chamber_event && <ChamberBadge />}
         </p>
 
-        <h3 id={titleId} lang={contentLang} className="mt-0.5 text-lg leading-snug font-semibold">
+        <h3 id={titleId} lang={contentLang} className="mt-0.5 text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
           {onSelect ? (
             <button
               type="button"
@@ -146,7 +166,7 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
         </h3>
 
         {(where || event.address) && (
-          <p lang={contentLang} className="mt-0.5 text-sm text-ink-soft">
+          <p lang={contentLang} className="mt-0.5 text-sm text-ink-soft [overflow-wrap:anywhere]">
             {where && <Highlighted text={where} terms={terms} />}
             {event.address && <span className="block">{event.address}</span>}
           </p>
@@ -154,7 +174,7 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
 
         {event.description && (
           <div className="mt-2 text-[0.94rem] text-ink">
-            <p lang={contentLang} className={`whitespace-pre-line ${expanded ? '' : 'line-clamp-2'}`}>
+            <p lang={contentLang} className={`whitespace-pre-line [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}>
               <Highlighted text={event.description} terms={terms} />
             </p>
             {longDescription && (

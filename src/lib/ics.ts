@@ -89,9 +89,33 @@ function uidHost(siteUrl: string): string {
 
 function eventLines(event: GrepEvent, opts: IcsOptions): string[] {
   const lines = ['BEGIN:VEVENT', `UID:${event.id}@${uidHost(opts.siteUrl)}`, `DTSTAMP:${utcStamp(event.last_seen_at)}`];
-  if (event.all_day) {
-    lines.push(`DTSTART;VALUE=DATE:${startKey(event).replace(/-/g, '')}`);
-    lines.push(`DTEND;VALUE=DATE:${addDays(endKey(event), 1).replace(/-/g, '')}`);
+  const first = startKey(event);
+  const last = endKey(event);
+  const days = Math.round((Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000) + 1;
+  const compact = (key: string) => key.replace(/-/g, '');
+  const hours = event.daily_hours;
+  const closed = event.closed_dates ?? [];
+  let note = '';
+  if (event.all_day && days > 1 && hours) {
+    // A run of days with daily hours: one entry per open day, at those hours.
+    const clock = (hhmm: string) => `${hhmm.replace(':', '')}00`;
+    lines.push(`DTSTART;TZID=${TIMEZONE}:${compact(first)}T${clock(hours.start)}`);
+    if (hours.end) {
+      const endDay = hours.end <= hours.start ? addDays(first, 1) : first;
+      lines.push(`DTEND;TZID=${TIMEZONE}:${compact(endDay)}T${clock(hours.end)}`);
+    }
+    lines.push(`RRULE:FREQ=DAILY;COUNT=${days}`);
+    if (closed.length) lines.push(`EXDATE;TZID=${TIMEZONE}:${closed.map((d) => `${compact(d)}T${clock(hours.start)}`).join(',')}`);
+  } else if (event.all_day && days > 1 && closed.length) {
+    // Closed on some days but no hours known: one all-day entry per open day.
+    lines.push(`DTSTART;VALUE=DATE:${compact(first)}`);
+    lines.push(`DTEND;VALUE=DATE:${compact(addDays(first, 1))}`);
+    lines.push(`RRULE:FREQ=DAILY;COUNT=${days}`);
+    lines.push(`EXDATE;VALUE=DATE:${closed.map(compact).join(',')}`);
+  } else if (event.all_day) {
+    lines.push(`DTSTART;VALUE=DATE:${compact(first)}`);
+    lines.push(`DTEND;VALUE=DATE:${compact(addDays(last, 1))}`);
+    if (days > 1) note = 'Days and times vary. Check the event page before you go.';
   } else {
     lines.push(`DTSTART;TZID=${TIMEZONE}:${localStamp(event.start_date)}`);
     if (event.end_date) lines.push(`DTEND;TZID=${TIMEZONE}:${localStamp(event.end_date)}`);
@@ -99,7 +123,7 @@ function eventLines(event: GrepEvent, opts: IcsOptions): string[] {
   lines.push(`SUMMARY:${escapeText(event.title)}`);
   const location = [event.venue_name, event.address].filter(Boolean).join(', ');
   if (location) lines.push(`LOCATION:${escapeText(location)}`);
-  const description = [event.description, `Source: ${event.source_name}`, event.source_url]
+  const description = [note, event.description, `Source: ${event.source_name}`, event.source_url]
     .filter(Boolean)
     .join('\n\n');
   lines.push(`DESCRIPTION:${escapeText(description)}`);
@@ -121,7 +145,7 @@ export function buildCalendar(events: GrepEvent[], opts: IcsOptions): string {
   if (opts.calendarDescription) header.push(`X-WR-CALDESC:${escapeText(opts.calendarDescription)}`);
   header.push(`X-WR-TIMEZONE:${TIMEZONE}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H');
 
-  const needsTimezone = events.some((e) => !e.all_day);
+  const needsTimezone = events.some((e) => !e.all_day || e.daily_hours);
   const lines = [
     ...header,
     ...(needsTimezone ? VTIMEZONE : []),

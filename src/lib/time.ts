@@ -24,6 +24,58 @@ export function easternDateKey(date: Date = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** The Eastern clock time as "HH:MM" (24-hour). */
+export function easternClock(date: Date = new Date()): string {
+  const parts = Object.fromEntries(nowPartsFormat.formatToParts(date).map((p) => [p.type, p.value]));
+  return `${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}`;
+}
+
+type HoursEvent = Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day' | 'daily_hours' | 'closed_dates'>;
+
+/** A listing that spans several days (an exhibit, a season, a course). */
+export function isMultiDay(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>): boolean {
+  return event.all_day && endKey(event) !== startKey(event);
+}
+
+/** The event runs on this day: inside its dates and not one of its closed days. */
+export function isOpenOn(event: HoursEvent, day: string): boolean {
+  return day >= startKey(event) && day <= endKey(event) && !(event.closed_dates ?? []).includes(day);
+}
+
+/** The event runs on at least one day from `from` to `to` (inclusive). */
+export function isOpenBetween(event: HoursEvent, from: string, to: string): boolean {
+  const first = from > startKey(event) ? from : startKey(event);
+  const last = to < endKey(event) ? to : endKey(event);
+  if (first > last) return false;
+  if (!event.closed_dates?.length) return true;
+  for (let day = first; day <= last; day = addDays(day, 1)) {
+    if (!event.closed_dates.includes(day)) return true;
+  }
+  return false;
+}
+
+/** When only the opening time is known, an all-day listing counts as open for this long after it. */
+const UNKNOWN_CLOSING_HOURS = 3;
+
+function minutesOf(clock: string): number {
+  return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+}
+
+/**
+ * For an all-day listing with daily hours: is it open at this moment?
+ * Listings without known hours return false, because "now" can't be known.
+ */
+export function isOpenAt(event: HoursEvent, now: Date): boolean {
+  if (!event.all_day || !event.daily_hours) return false;
+  const today = easternDateKey(now);
+  if (!isOpenOn(event, today)) return false;
+  const clock = minutesOf(easternClock(now));
+  const open = minutesOf(event.daily_hours.start);
+  let close = event.daily_hours.end ? minutesOf(event.daily_hours.end) : open + UNKNOWN_CLOSING_HOURS * 60;
+  if (close <= open) close = 24 * 60; // closes at or after midnight
+  return clock >= open && clock < Math.min(close, 24 * 60);
+}
+
 /** Add days to a YYYY-MM-DD key. */
 export function addDays(key: string, days: number): string {
   const [y, m, d] = key.split('-').map(Number);
@@ -128,14 +180,56 @@ export function formatClock(iso: string, withMeridiem = true, lang: Lang = 'en')
 
 const ALL_DAY: Record<Lang, string> = { en: 'All day', es: 'Todo el día' };
 
+const DAILY: Record<Lang, { range: (hours: string) => string; from: (time: string) => string }> = {
+  en: { range: (hours) => `${hours} daily`, from: (time) => `from ${time} daily` },
+  es: { range: (hours) => `${hours} a diario`, from: (time) => `desde las ${time} a diario` },
+};
+
+/** "8 AM – 4 PM daily", "from 5 PM daily" (and Spanish), or null when the hours aren't known. */
+export function formatDailyHours(event: Pick<GrepEvent, 'daily_hours'>, lang: Lang = 'en'): string | null {
+  const hours = event.daily_hours;
+  if (!hours) return null;
+  const at = (clock: string, meridiem = true) => formatClock(`2000-01-01T${clock}`, meridiem, lang);
+  if (!hours.end) return DAILY[lang].from(at(hours.start));
+  const sameMeridiem = Number(hours.start.slice(0, 2)) < 12 === Number(hours.end.slice(0, 2)) < 12;
+  const text = `${at(hours.start, !sameMeridiem)} – ${at(hours.end)}`;
+  return DAILY[lang].range(text);
+}
+
+/** Closed days grouped into runs: "Nov 23–26, Dec 24–25, Jan 1" / "23–26 nov, 24–25 dic, 1 ene". */
+export function formatClosedDates(days: string[], lang: Lang = 'en'): string {
+  const runs: Array<[string, string]> = [];
+  for (const day of [...days].sort()) {
+    const last = runs.at(-1);
+    if (last && addDays(last[1], 1) === day && last[1].slice(5, 7) === day.slice(5, 7)) last[1] = day;
+    else runs.push([day, day]);
+  }
+  return runs
+    .map(([from, to]) => {
+      const month = part(keyToUtcDate(from), lang, { month: 'short' });
+      const d1 = Number(from.slice(8, 10));
+      const d2 = Number(to.slice(8, 10));
+      const days = d1 === d2 ? `${d1}` : `${d1}–${d2}`;
+      return lang === 'en' ? `${capitalize(month)} ${days}` : `${days} ${month}`;
+    })
+    .join(', ');
+}
+
 /**
  * Human time for a card: "1:30 – 2 PM", "10 PM – 12 AM", "All day",
- * "Dec 12 – Dec 19", or "6 PM" (and the Spanish equivalents).
+ * "Dec 12 – Dec 19", "Dec 4 – Mar 1 · 12 – 10 PM daily", or "6 PM"
+ * (and the Spanish equivalents).
  */
-export function formatWhen(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>, lang: Lang = 'en'): string {
+export function formatWhen(
+  event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day' | 'daily_hours'>,
+  lang: Lang = 'en',
+): string {
   const multiDay = endKey(event) !== startKey(event);
   if (event.all_day) {
-    return multiDay ? `${formatDayShort(startKey(event), lang)} – ${formatDayShort(endKey(event), lang)}` : ALL_DAY[lang];
+    if (!multiDay) return ALL_DAY[lang];
+    const range = `${formatDayShort(startKey(event), lang)} – ${formatDayShort(endKey(event), lang)}`;
+    const hours = formatDailyHours(event, lang);
+    return hours ? `${range} · ${hours}` : range;
   }
   const start = formatClock(event.start_date, true, lang);
   if (!event.end_date) return start;
@@ -167,4 +261,17 @@ export function formatTimestamp(iso: string | null | undefined, lang: Lang = 'en
   const local = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
   const month = part(keyToUtcDate(local.slice(0, 10)), lang, { month: 'short' });
   return `${Number(p.day)} ${month} ${p.year}, ${formatClock(local, true, lang)}`;
+}
+
+/**
+ * A source's last update, short when it was the same day as the reference
+ * (the whole sync): "6:25 PM", otherwise the full "Dec 6, 2026 at 6:25 PM".
+ */
+export function formatSyncTime(iso: string | null | undefined, referenceIso: string | null | undefined, lang: Lang = 'en'): string {
+  if (!iso) return NEVER[lang];
+  const date = new Date(iso);
+  if (referenceIso && easternDateKey(date) === easternDateKey(new Date(referenceIso))) {
+    return formatClock(`2000-01-01T${easternClock(date)}`, true, lang);
+  }
+  return formatTimestamp(iso, lang);
 }

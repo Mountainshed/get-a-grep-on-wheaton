@@ -1,7 +1,7 @@
 import { CalendarPlus, ExternalLink, Link2, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClientEvent } from '../lib/data';
-import { endKey, formatDayLong, formatWhen, startKey } from '../lib/time';
+import { endKey, formatClosedDates, formatDailyHours, formatDayLong, formatWhen, isMultiDay, startKey } from '../lib/time';
 import { CategoryTag, ChamberBadge, SaveButton, useContentLang } from './EventCard';
 import { HOME_PATH } from '../i18n/lang';
 import { useLang, useT } from '../i18n/react';
@@ -11,15 +11,24 @@ interface Props {
   onClose: () => void;
   saved: boolean;
   onToggleSave: (id: string) => void;
+  /** The event is over (a shared link to it can still be opened). */
+  ended?: boolean;
+  /** Today (YYYY-MM-DD, Eastern): only closed days from today on are listed. */
+  todayKey: string;
 }
 
-function mapUrl(event: ClientEvent): string | null {
-  const place = event.address ?? (event.venue_name ? `${event.venue_name}, ${event.town}, MD` : null);
+/**
+ * A Maps search for the event's place: its street address, or the venue
+ * with its town ("Nearby" isn't a place, so those get the county instead).
+ */
+export function mapUrl(event: Pick<ClientEvent, 'address' | 'venue_name' | 'town'>): string | null {
+  const area = event.town === 'Nearby' ? 'Montgomery County' : event.town;
+  const place = event.address ?? (event.venue_name ? `${event.venue_name}, ${area}, MD` : null);
   return place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
 }
 
 /** The full details of one event: the right-hand panel on desktop. */
-export default function EventDetail({ event, onClose, saved, onToggleSave }: Props) {
+export default function EventDetail({ event, onClose, saved, onToggleSave, ended = false, todayKey }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState('');
   const lang = useLang();
@@ -36,7 +45,9 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
   const first = startKey(event);
   const last = endKey(event);
   const day = first === last ? formatDayLong(first, lang) : t.dayRange(formatDayLong(first, lang), formatDayLong(last, lang));
-  const time = event.all_day ? (first === last ? formatWhen(event, lang) : null) : formatWhen(event, lang);
+  const multiDay = isMultiDay(event);
+  const time = event.all_day ? (first === last ? formatWhen(event, lang) : formatDailyHours(event, lang)) : formatWhen(event, lang);
+  const closedAhead = (event.closed_dates ?? []).filter((d) => d >= todayKey);
   const map = mapUrl(event);
   const truncated = event.description.endsWith('…');
 
@@ -80,6 +91,13 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
         </p>
       )}
 
+      {ended && (
+        <div className="mt-3 rounded-lg border border-line-strong bg-paper p-3 text-sm">
+          <p className="font-bold">{t.ended}</p>
+          <p className="mt-1 text-ink-soft">{t.endedBody}</p>
+        </div>
+      )}
+
       <h2 id="event-detail-title" lang={contentLang} ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-bold tracking-tight outline-none">
         {event.title}
       </h2>
@@ -95,32 +113,48 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
                 <span className="font-semibold text-civic">{time}</span>
               </>
             )}
+            {closedAhead.length > 0 && (
+              <>
+                <br />
+                <span className="font-semibold text-ink">{t.closed(formatClosedDates(closedAhead, lang))}</span>
+              </>
+            )}
+            {multiDay && !event.daily_hours && !event.closed_dates?.length && (
+              <>
+                <br />
+                {t.checkSchedule}
+              </>
+            )}
           </dd>
         </div>
-        {(event.venue_name || event.address) && (
-          <div>
-            <dt className="font-bold">{t.where}</dt>
-            <dd className="text-ink-soft">
-              <span lang={contentLang}>{event.venue_name}</span>
-              {event.venue_name && event.address && <br />}
-              {event.address}
-              {map && (
-                <>
-                  <br />
-                  <a href={map} target="_blank" rel="noopener" className="-my-1 inline-flex items-center gap-1 py-1 font-semibold">
-                    <MapPin aria-hidden="true" size={15} /> {t.map}
-                    <span className="sr-only">{t.newTab}</span>
-                  </a>
-                </>
-              )}
-            </dd>
-          </div>
-        )}
+        <div>
+          <dt className="font-bold">{t.where}</dt>
+          <dd className="text-ink-soft [overflow-wrap:anywhere]">
+            {event.venue_name || event.address ? (
+              <>
+                <span lang={contentLang}>{event.venue_name}</span>
+                {event.venue_name && event.address && <br />}
+                {event.address}
+              </>
+            ) : (
+              t.placeUnknown
+            )}
+            {map && (
+              <>
+                <br />
+                <a href={map} target="_blank" rel="noopener" className="-my-1 inline-flex items-center gap-1 py-1 font-semibold">
+                  <MapPin aria-hidden="true" size={15} /> {t.map}
+                  <span className="sr-only">{t.newTab}</span>
+                </a>
+              </>
+            )}
+          </dd>
+        </div>
       </dl>
 
       {event.description && (
         <div className="mt-4 border-t border-line pt-4">
-          <p lang={contentLang} className="text-[0.95rem] leading-relaxed whitespace-pre-line">
+          <p lang={contentLang} className="text-[0.95rem] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
             {event.description}
           </p>
           {truncated && <p className="mt-2 text-sm text-ink-soft">{t.truncated}</p>}
@@ -135,11 +169,15 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
       </div>
 
       <div className="mt-5 grid gap-2">
-        <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>
-          <CalendarPlus aria-hidden="true" size={17} /> {t.addToCalendar}
-        </a>
-        <SaveButton event={event} saved={saved} onToggle={onToggleSave} label={t.saveEvent} className="btn btn-outline" />
-        <a className="btn btn-outline" href={event.source_url} target="_blank" rel="noopener">
+        {!ended && (
+          <>
+            <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>
+              <CalendarPlus aria-hidden="true" size={17} /> {t.addToCalendar}
+            </a>
+            <SaveButton event={event} saved={saved} onToggle={onToggleSave} label={t.saveEvent} className="btn btn-outline" />
+          </>
+        )}
+        <a className={`btn ${ended ? 'btn-primary' : 'btn-outline'}`} href={event.source_url} target="_blank" rel="noopener">
           <ExternalLink aria-hidden="true" size={16} /> {t.eventPageOn(event.source_name)}
           <span className="sr-only">{t.newTab}</span>
         </a>

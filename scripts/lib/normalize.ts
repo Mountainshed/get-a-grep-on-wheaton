@@ -68,6 +68,20 @@ export function normalizeEvent(raw: RawEvent, adapter: AdapterInfo, seenAt: stri
   }
   if (end && end.diff(start, 'days').days > MAX_SPAN_DAYS) return null;
 
+  // Daily hours and closed days only mean something for a range of days.
+  const multiDay = allDay && end !== null;
+  const clock = (t: { hour: number; minute: number }) =>
+    `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
+  const dailyHours =
+    multiDay && raw.dailyHours
+      ? { start: clock(raw.dailyHours.start), end: raw.dailyHours.end ? clock(raw.dailyHours.end) : null }
+      : null;
+  const firstDay = start.toFormat('yyyy-MM-dd');
+  const lastDay = end ? end.toFormat('yyyy-MM-dd') : firstDay;
+  const closedDates = multiDay
+    ? [...new Set(raw.closedDates ?? [])].filter((d) => d >= firstDay && d <= lastDay).sort()
+    : [];
+
   const description = truncate(htmlToText(raw.description), MAX_DESCRIPTION_LENGTH);
   const venueName = raw.venueName ? oneLine(decodeEntities(raw.venueName)) || null : null;
   const address = raw.address ? oneLine(decodeEntities(raw.address)).replace(/,\s*$/, '') || null : null;
@@ -89,6 +103,8 @@ export function normalizeEvent(raw: RawEvent, adapter: AdapterInfo, seenAt: stri
     start_date: toIso(start),
     end_date: end ? toIso(end) : null,
     all_day: allDay,
+    ...(dailyHours ? { daily_hours: dailyHours } : {}),
+    ...(closedDates.length ? { closed_dates: closedDates } : {}),
     timezone: TIMEZONE,
     venue_name: venueName,
     address,

@@ -1,5 +1,6 @@
 import type { DateTime } from 'luxon';
 import type { Category, Town } from '../../src/lib/event.ts';
+import type { ClockTime } from '../lib/dates.ts';
 import type { HttpClient } from '../lib/http.ts';
 
 /**
@@ -15,6 +16,10 @@ export interface RawEvent {
   /** For all-day events, local midnight of the LAST day (inclusive). */
   end?: DateTime | null;
   allDay?: boolean;
+  /** Multi-day all-day events: the hours it is open each day, when known. */
+  dailyHours?: { start: ClockTime; end: ClockTime | null } | null;
+  /** Multi-day all-day events: days (YYYY-MM-DD) in the range when it is closed. */
+  closedDates?: string[];
   venueName?: string | null;
   address?: string | null;
   /** Set only when the source states the town outright. */

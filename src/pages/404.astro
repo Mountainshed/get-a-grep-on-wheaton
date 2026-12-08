@@ -6,8 +6,8 @@ import { UI } from '../i18n/ui';
 const { en, es } = { en: UI.en.notFound, es: UI.es.notFound };
 ---
 
-<BaseLayout title={`${en.title} · Get a GREP on WHEATON`} description={en.description}>
-  <main class="mx-auto max-w-xl px-4 py-20 text-center">
+<BaseLayout title={`${en.title} · Get a GREP on WHEATON`} description={en.description} skipTo="content">
+  <main id="content" tabindex="-1" class="mx-auto max-w-xl px-4 py-20 text-center outline-none">
     <p class="font-mono text-sm text-ink-soft">grep: no match</p>
     <h1 class="mt-2 text-3xl font-extrabold">{en.title}</h1>
     <p class="mt-3 text-ink-soft">{en.body}</p>

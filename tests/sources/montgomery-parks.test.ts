@@ -73,7 +73,7 @@ describe('Montgomery Parks event pages', () => {
 describe('Montgomery Parks seasonal pages', () => {
   it('reads the season from the Garden of Lights page', () => {
     const dates = parseSeasonDates(fixture('montgomery-parks/garden-of-lights.html'));
-    expect(dates).toEqual({ start: 'November 20, 2026', end: 'January 3, 2027' });
+    expect(dates).toMatchObject({ start: 'November 20, 2026', end: 'January 3, 2027' });
   });
 
   it('turns the season into one all-day, ticketed, family event in Wheaton', () => {

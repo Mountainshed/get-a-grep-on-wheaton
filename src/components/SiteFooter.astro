@@ -1,7 +1,7 @@
 ---
 import { Star } from 'lucide-react';
 import type { SyncStatus } from '../lib/event';
-import { formatTimestamp } from '../lib/time';
+import { formatSyncTime, formatTimestamp } from '../lib/time';
 import type { Lang } from '../i18n/lang';
 import { UI } from '../i18n/ui';
 
@@ -44,7 +44,7 @@ const googleAdd = (path: string) =>
         <li>
           <p class="font-bold">RSS</p>
           <p class="mt-1 text-sm">
-            <a href="/feed.xml" class="font-mono">{siteUrl}/feed.xml</a>
+            <a href="/feed.xml" class="font-mono break-all">{siteUrl}/feed.xml</a>
           </p>
         </li>
       </ul>
@@ -72,6 +72,7 @@ const googleAdd = (path: string) =>
                 <span class="text-ink-soft">
                   {' '}
                   · {t.eventCount(s.event_count)}
+                  {s.ok && s.last_success_at && <span> · {t.updated(formatSyncTime(s.last_success_at, status.last_synced_at, lang))}</span>}
                   {!s.ok && s.enabled && (
                     <span class="text-warn">
                       {' '}

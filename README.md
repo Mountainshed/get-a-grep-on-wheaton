@@ -119,9 +119,15 @@ sites ask visitors to wait between requests. Refresh the browser afterwards.
    - works out the town from the venue, ZIP code or address;
    - tags categories from keywords and the source's own labels;
    - spots free events;
+   - keeps a run of days (a light show, a skating season) as one event, with
+     its daily hours and closed days when the source gives them. A run whose
+     description lists performance times ("Dec 5 at 2 PM and 7 PM") becomes
+     one event per performance instead;
    - gives each event a stable id.
 3. **Merge.** Events listed by two sources are kept once, and the
    higher-priority source wins: the Chamber first, then Downtown Wheaton, and so on.
+   A source that lists the same run twice, or lists both a run and its
+   individual performances, is cut down to one copy (the performances win).
    Past events move to `data/archive/`.
 4. **Fail safely.** If a source is down or its page layout changes, its
    previously saved events are kept, the error is recorded in
@@ -153,6 +159,8 @@ Every event in `data/events.json` has:
 | `title`, `description` | Plain text |
 | `start_date`, `end_date` | ISO 8601 with offset, e.g. `2026-12-12T10:00:00-05:00`. `end_date` may be `null` |
 | `all_day` | All-day events start at local midnight; `end_date` is the last day |
+| `daily_hours` | Optional, runs of days only: `{ "start": "17:00", "end": null }`. `end` is `null` when only the opening time is known |
+| `closed_dates` | Optional, runs of days only: days inside the run when it's closed, e.g. `["2026-12-24", "2026-12-25"]` |
 | `timezone` | Always `America/New_York` |
 | `venue_name`, `address` | As listed by the source |
 | `town` | Wheaton, Kensington, Silver Spring, Glenmont, Aspen Hill or Nearby |
@@ -174,7 +182,7 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 | `town` | `wheaton`, `kensington`, `silver-spring`, `glenmont`, `aspen-hill`, `nearby` (comma-separated) |
 | `cat` | `business`, `free`, `family`, `outdoors`, `arts`, `civic` (comma-separated; all must match) |
 | `src` | Source ids, e.g. `wk-chamber,mcpl` |
-| `when` | `now` (happening now), `today`, `tonight` (timed events on at 5 PM or later), `weekend`, `30d` (ignored by the week view) |
+| `when` | `now`, `today`, `tonight`, `weekend`, `30d` (ignored by the week view; see below) |
 | `view` | `week` for the week view, `saved` for the visitor's saved events (the list is the default) |
 | `day` | The day picked in the week view, e.g. `2026-12-12` |
 | `event` | An event id, opened in the details panel |
@@ -182,6 +190,22 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 Example: `/?when=weekend&town=wheaton,kensington&cat=free`.
 
 The same parameters work on the Spanish page: `/es/?when=weekend&cat=free`.
+
+**What the time filters include.** *Happening now* is timed events that have
+started and not ended, plus runs of days that are open at this hour by their
+daily hours (when only the opening time is known, a run counts as open for
+three hours after it). *Tonight* is timed events today that start at 5 PM or
+later or are still going at 6 PM, plus runs whose hours reach the evening.
+All-day listings without hours are left out of both, since there is no telling
+whether they're open. Every date filter skips a run's closed days.
+
+**What the numbers count.** The number beside each filter option is how many
+events would match if you picked that option, with your other filters as they
+are. Options within one group (two towns, two sources) add together, so their
+numbers can add up to more than the events showing for one of them. In the
+week view, the numbers ignore the time filter, and each day's number counts the
+events that start that day; runs of days are listed below it under *Also
+running this day*.
 
 On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get the stacked single-column layout.
 

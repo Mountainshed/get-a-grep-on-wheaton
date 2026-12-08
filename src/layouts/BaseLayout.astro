@@ -9,9 +9,11 @@ interface Props {
   lang?: Lang;
   /** The same page in every language (path per language), for hreflang links. */
   alternates?: Record<Lang, string>;
+  /** Where the skip link goes: the events list, or a page's main content. */
+  skipTo?: 'events' | 'content';
 }
 
-const { title, description, lang = 'en', alternates } = Astro.props;
+const { title, description, lang = 'en', alternates, skipTo = 'events' } = Astro.props;
 const ui = UI[lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const manifest = lang === 'en' ? '/manifest.webmanifest' : `/${lang}/manifest.webmanifest`;
@@ -80,10 +82,10 @@ const registerServiceWorker = import.meta.env.PROD;
   </head>
   <body class="min-h-screen">
     <a
-      href="#events"
+      href={skipTo === 'events' ? '#events' : '#content'}
       class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:px-4 focus:py-2 focus:font-bold"
     >
-      {ui.skipToEvents}
+      {skipTo === 'events' ? ui.skipToEvents : ui.skipToContent}
     </a>
     <slot />
     {

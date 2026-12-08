@@ -1,4 +1,5 @@
 ---
+import { CalendarPlus, ExternalLink, Star } from 'lucide-react';
 import type { GrepEvent } from '../lib/event';
 import { dateTile, endKey, formatDayShort, formatWhen, startKey } from '../lib/time';
 
@@ -18,8 +19,8 @@ const featured = events.slice(0, 3);
 
 <section aria-labelledby={headingId} class:list={['rounded-xl border-2 border-chamber-strong bg-chamber-bg p-4', !rail && 'sm:p-5']}>
   <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-    <h2 id={headingId} class:list={['font-extrabold', rail ? 'text-lg' : 'text-xl']}>
-      <span aria-hidden="true" class="text-chamber">★</span> Chamber Spotlight
+    <h2 id={headingId} class:list={['font-bold', rail ? 'text-lg' : 'text-xl']}>
+      <Star aria-hidden="true" size={20} strokeWidth={2.25} className="-mt-1 inline text-chamber" /> Chamber Spotlight
     </h2>
     <p class="text-sm font-semibold text-chamber">Wheaton &amp; Kensington Chamber of Commerce</p>
   </div>
@@ -40,11 +41,11 @@ const featured = events.slice(0, 3);
                 aria-hidden="true"
               >
                 <span class="text-[0.7rem] font-bold text-mark">{tileTop}</span>
-                <span class="text-xl font-extrabold">{tile.day}</span>
+                <span class="text-xl font-bold">{tile.day}</span>
                 <span class="text-[0.7rem]">{tileBottom}</span>
               </div>
               <div class="min-w-0">
-                <h3 class="leading-snug font-bold">
+                <h3 class="leading-snug font-semibold">
                   <a href={event.source_url} target="_blank" rel="noopener" class="text-ink hover:text-civic">
                     {event.title}
                   </a>
@@ -53,8 +54,8 @@ const featured = events.slice(0, 3);
                   {ongoing ? `Through ${formatDayShort(endKey(event))}` : `${formatDayShort(startKey(event))} · ${formatWhen(event)}`}
                 </p>
                 {event.venue_name && <p class="text-sm text-ink-soft">{event.venue_name}</p>}
-                <a href={`/ics/${event.id}.ics`} class="-mb-1.5 inline-block py-1.5 text-sm font-bold">
-                  ＋ Add to calendar
+                <a href={`/ics/${event.id}.ics`} class="-mb-1.5 inline-flex items-center gap-1 py-1.5 text-sm font-semibold">
+                  <CalendarPlus aria-hidden="true" size={15} /> Add to calendar
                 </a>
               </div>
             </li>
@@ -75,7 +76,7 @@ const featured = events.slice(0, 3);
       )
     }
     <a href={calendarUrl} target="_blank" rel="noopener" class="btn btn-outline">
-      Chamber calendar <span aria-hidden="true">↗</span>
+      Chamber calendar <ExternalLink aria-hidden="true" size={15} />
     </a>
     <a href="/chamber.ics" class="btn btn-outline">Subscribe to Chamber events</a>
   </div>

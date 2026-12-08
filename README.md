@@ -88,6 +88,7 @@ sites ask visitors to wait between requests. Refresh the browser afterwards.
 | `npm run sync -- --dry-run` | Fetch and report without writing any files |
 | `npm test` | Run the tests (offline, against saved sample pages) |
 | `npm run check` | Type-check the whole project |
+| `npm run test:a11y` | Build the site and check it for accessibility problems with axe (WCAG 2.2 AA) in a real browser. Locally, add `PW_CHANNEL=chrome` (or `msedge`) to use an installed browser. CI runs this on every push |
 | `npm run build` | Build the static site into `dist/` |
 | `npm run preview` | Serve the built `dist/` folder at http://localhost:4321 |
 | `npm run icons` | Regenerate the app icons in `public/` |

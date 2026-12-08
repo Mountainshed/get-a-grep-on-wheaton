@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Public Sans: the open typeface designed for US government sites. Served from this site, no font service. */
+@import '@fontsource-variable/public-sans';
 
 /*
  * Wheaton colors: red first, white second, gold third.
@@ -7,7 +9,7 @@
  * Every text/background pair meets WCAG AA in both themes (most meet AAA).
  */
 @theme {
-  --color-paper: #fbfaf8;
+  --color-paper: #f6f4f2;
   --color-card: #ffffff;
   --color-ink: #16120f;
   --color-ink-soft: #4a4240;
@@ -33,7 +35,8 @@
   --color-free-line: #9fd3ad;
   --color-civic-line: #f2c4cc;
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --shadow-card: 0 1px 2px rgb(22 18 15 / 0.06), 0 2px 6px rgb(22 18 15 / 0.04);
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -73,6 +76,7 @@
   --color-free-bg: #12301c;
   --color-free-line: #2f6b41;
   --color-civic-line: #6e2a35;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 @layer base {
@@ -139,18 +143,19 @@
     align-items: center;
     gap: 0.35rem;
     white-space: nowrap;
-    border: 1.5px solid var(--color-line-strong);
+    border: 1px solid var(--color-line-strong);
     background: var(--color-card);
     color: var(--color-ink);
     border-radius: 999px;
-    padding: 0.3rem 0.8rem;
+    padding: 0.3rem 0.85rem;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
     min-height: 2.25rem;
   }
 
   .chip:hover {
     border-color: var(--color-ink);
+    background: var(--color-civic-soft);
   }
 
   .chip[aria-pressed='true'] {
@@ -171,13 +176,31 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    border-radius: 0.5rem;
-    padding: 0.45rem 0.85rem;
+    border-radius: 0.625rem;
+    padding: 0.45rem 0.9rem;
     font-size: 0.875rem;
-    font-weight: 700;
+    font-weight: 600;
     min-height: 2.5rem;
     text-decoration: none;
-    border: 1.5px solid transparent;
+    border: 1px solid transparent;
+  }
+
+  /* Compact buttons inside event cards: icon plus a short label. */
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0.3rem 0.65rem;
+    gap: 0.35rem;
+    font-size: 0.8125rem;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-civic);
+  }
+
+  .btn-ghost:hover {
+    background: var(--color-civic-soft);
+    color: var(--color-civic-dark);
   }
 
   .btn:disabled {
@@ -303,10 +326,46 @@
     }
   }
 
+  /* Phone filter panel: chips wrap instead of scrolling sideways, and it slides up. */
+  .sheet .scroll-row {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .sheet[open] {
+    animation: sheet-up 0.22s ease-out;
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(2.5rem);
+      opacity: 0;
+    }
+  }
+
+  /*
+   * Windows High Contrast and other forced-color modes drop background
+   * colors, which is how pressed chips and the picked day show. Use the
+   * system highlight colors for them instead.
+   */
+  @media (forced-colors: active) {
+    button[aria-pressed='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+    [aria-current='true'] {
+      text-decoration: underline;
+    }
+    .btn,
+    .chip {
+      border: 1px solid ButtonText;
+    }
+  }
+
   /* List / Week switch */
   .segmented {
     display: inline-flex;
-    border: 1.5px solid var(--color-line-strong);
+    border: 1px solid var(--color-line-strong);
     border-radius: 0.5rem;
     padding: 0.15rem;
     background: var(--color-card);
@@ -316,7 +375,7 @@
     padding: 0.25rem 0.85rem;
     border-radius: 0.35rem;
     font-size: 0.875rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--color-ink-soft);
   }
   .segmented button:hover {

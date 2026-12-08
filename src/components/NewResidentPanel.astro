@@ -1,4 +1,5 @@
 ---
+import { ExternalLink, Plus } from 'lucide-react';
 import { NEW_RESIDENT_RESOURCES } from '../lib/resources';
 
 interface Props {
@@ -13,27 +14,27 @@ const rail = variant === 'rail';
 <details class="group rounded-xl border border-line bg-card" id={rail ? 'new-to-wheaton-rail' : 'new-to-wheaton'}>
   <summary class:list={['flex cursor-pointer items-center justify-between gap-3 rounded-xl p-4 [&::-webkit-details-marker]:hidden', !rail && 'sm:p-5']}>
     <span>
-      <span class:list={['block font-extrabold', rail ? 'text-lg' : 'text-xl']}>New to Wheaton?</span>
+      <span class:list={['block font-bold', rail ? 'text-lg' : 'text-xl']}>New to Wheaton?</span>
       <span class="block text-sm text-ink-soft">Resident essentials: downtown, transit, county services and the Chamber.</span>
     </span>
     <span
       aria-hidden="true"
-      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink font-mono text-lg font-bold transition-transform group-open:rotate-45"
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong text-ink transition-transform group-open:rotate-45"
     >
-      +
+      <Plus size={18} />
     </span>
   </summary>
   <div class:list={['grid gap-6 border-t border-line p-4', !rail && 'sm:grid-cols-2 sm:p-5 lg:grid-cols-4']}>
     {
       NEW_RESIDENT_RESOURCES.map((group) => (
         <div>
-          <h3 class="text-xs font-extrabold tracking-wider text-ink-soft uppercase">{group.heading}</h3>
+          <h3 class="text-xs font-semibold tracking-wider text-ink-soft uppercase">{group.heading}</h3>
           <ul class="mt-2 space-y-3">
             {group.links.map((link) => (
               <li>
-                <a href={link.url} target="_blank" rel="noopener" class="-my-1.5 inline-block py-1.5 font-bold">
+                <a href={link.url} target="_blank" rel="noopener" class="-my-1.5 inline-flex items-center gap-1 py-1.5 font-semibold">
                   {link.label}
-                  <span aria-hidden="true"> ↗</span>
+                  <ExternalLink aria-hidden="true" size={14} />
                 </a>
                 <p class="text-sm text-ink-soft">{link.note}</p>
               </li>

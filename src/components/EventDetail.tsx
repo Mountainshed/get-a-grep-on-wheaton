@@ -1,7 +1,8 @@
+import { CalendarPlus, ExternalLink, Link2, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { endKey, formatDayLong, formatWhen, startKey } from '../lib/time';
-import { CATEGORY_STYLES } from './EventCard';
+import { CategoryTag, ChamberBadge } from './EventCard';
 
 interface Props {
   event: ClientEvent;
@@ -51,26 +52,26 @@ export default function EventDetail({ event, onClose }: Props) {
           onClose();
         }
       }}
-      className={`rounded-xl border bg-card p-5 ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
+      className={`rounded-2xl border bg-card p-5 shadow-card ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-extrabold tracking-wider text-ink-soft uppercase">Event details</p>
+        <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">Event details</p>
         <button
           type="button"
           onClick={onClose}
           className="-mr-2 inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-bold text-ink-soft hover:bg-civic-soft hover:text-ink"
         >
-          <span aria-hidden="true">✕</span> Close<span className="sr-only"> event details</span>
+          <X aria-hidden="true" size={18} /> Close<span className="sr-only"> event details</span>
         </button>
       </div>
 
       {event.is_chamber_event && (
-        <p className="mt-2 inline-block rounded bg-chamber-strong px-2 py-0.5 text-xs font-extrabold tracking-wide text-[#16120f] uppercase">
-          ★ Chamber event
+        <p className="mt-2">
+          <ChamberBadge />
         </p>
       )}
 
-      <h2 id="event-detail-title" ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-extrabold outline-none">
+      <h2 id="event-detail-title" ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-bold tracking-tight outline-none">
         {event.title}
       </h2>
 
@@ -82,7 +83,7 @@ export default function EventDetail({ event, onClose }: Props) {
             {time && (
               <>
                 <br />
-                <span className="font-mono text-civic">{time}</span>
+                <span className="font-semibold text-civic">{time}</span>
               </>
             )}
           </dd>
@@ -97,8 +98,8 @@ export default function EventDetail({ event, onClose }: Props) {
               {map && (
                 <>
                   <br />
-                  <a href={map} target="_blank" rel="noopener" className="-my-1 inline-block py-1 font-bold">
-                    Map and directions <span aria-hidden="true">↗</span>
+                  <a href={map} target="_blank" rel="noopener" className="-my-1 inline-flex items-center gap-1 py-1 font-semibold">
+                    <MapPin aria-hidden="true" size={15} /> Map and directions
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 </>
@@ -117,22 +118,20 @@ export default function EventDetail({ event, onClose }: Props) {
 
       <div className="mt-4 flex flex-wrap gap-2">
         {event.categories.map((c) => (
-          <span key={c} className={`rounded border px-2 py-0.5 text-xs font-semibold ${CATEGORY_STYLES[c] ?? 'border-line bg-paper text-ink-soft'}`}>
-            {c}
-          </span>
+          <CategoryTag key={c} category={c} />
         ))}
       </div>
 
       <div className="mt-5 grid gap-2">
         <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>
-          <span aria-hidden="true">＋</span> Add to calendar
+          <CalendarPlus aria-hidden="true" size={17} /> Add to calendar
         </a>
         <a className="btn btn-outline" href={event.source_url} target="_blank" rel="noopener">
-          Event page on {event.source_name} <span aria-hidden="true">↗</span>
+          <ExternalLink aria-hidden="true" size={16} /> Event page on {event.source_name}
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
         <button type="button" className="btn btn-outline" onClick={copyLink}>
-          Copy link to this event
+          <Link2 aria-hidden="true" size={16} /> Copy link to this event
         </button>
         <p role="status" className="min-h-5 text-sm font-semibold break-all text-ok">
           {copied}

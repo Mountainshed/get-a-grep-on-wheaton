@@ -24,3 +24,8 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+
+      # Accessibility: axe checks the built site in a real browser (WCAG 2.2 AA),
+      # at phone and desktop sizes, in light and dark mode.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

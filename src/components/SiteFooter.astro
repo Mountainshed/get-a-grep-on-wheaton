@@ -1,4 +1,5 @@
 ---
+import { Star } from 'lucide-react';
 import type { SyncStatus } from '../lib/event';
 import { formatTimestamp } from '../lib/time';
 
@@ -17,7 +18,7 @@ const googleAdd = (path: string) =>
 <footer class="mt-14 border-t-4 border-ink bg-card">
   <div class="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-2 lg:max-w-[90rem] lg:px-8">
     <section aria-labelledby="subscribe-heading" id="subscribe">
-      <h2 id="subscribe-heading" class="text-lg font-extrabold">Subscribe</h2>
+      <h2 id="subscribe-heading" class="text-lg font-bold">Subscribe</h2>
       <p class="mt-1 text-sm text-ink-soft">
         Calendar feeds update themselves twice a day. Add them once and new events appear on their own.
       </p>
@@ -31,7 +32,7 @@ const googleAdd = (path: string) =>
           </p>
         </li>
         <li>
-          <p class="font-bold"><span aria-hidden="true" class="text-chamber">★</span> Chamber of Commerce events only</p>
+          <p class="flex items-center gap-1.5 font-bold"><Star aria-hidden="true" size={16} className="text-chamber" /> Chamber of Commerce events only</p>
           <p class="mt-1 flex flex-wrap gap-2 text-sm">
             <a class="btn btn-outline" href={webcal('/chamber.ics')}>Apple / Outlook</a>
             <a class="btn btn-outline" href={googleAdd('/chamber.ics')} target="_blank" rel="noopener">Google Calendar</a>
@@ -48,7 +49,7 @@ const googleAdd = (path: string) =>
     </section>
 
     <section aria-labelledby="sources-heading">
-      <h2 id="sources-heading" class="text-lg font-extrabold">Sources</h2>
+      <h2 id="sources-heading" class="text-lg font-bold">Sources</h2>
       <p class="mt-1 text-sm text-ink-soft">
         Last synced <strong class="text-ink">{formatTimestamp(status.last_synced_at)}</strong> (Eastern). Events come
         from these public calendars; always confirm details with the organizer.

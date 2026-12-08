@@ -1,0 +1,67 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/** WCAG 2.2 A and AA, the level the site aims for. */
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+const SCREENS = {
+  phone: { width: 390, height: 844 },
+  desktop: { width: 1440, height: 900 },
+} as const;
+
+async function expectNoViolations(page: Page, label: string) {
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const summary = violations.map(
+    (v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n    ')}`,
+  );
+  expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);
+}
+
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  // Wait until the events island has hydrated and loaded every event.
+  await expect(page.locator('#events article').first()).toBeVisible();
+  await expect(page.getByText('loading all events')).toHaveCount(0);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const [screen, viewport] of Object.entries(SCREENS)) {
+    test.describe(`${screen}, ${theme} theme`, () => {
+      test.use({ viewport });
+
+      test.beforeEach(async ({ page }) => {
+        await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
+      });
+
+      test('event list', async ({ page }) => {
+        await open(page, '/');
+        await expectNoViolations(page, 'event list');
+      });
+
+      test('week view', async ({ page }) => {
+        await open(page, '/');
+        if (screen === 'phone') await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Week' }).click();
+        else await page.getByRole('group', { name: 'Show events as' }).getByRole('button', { name: 'Week' }).click();
+        await expect(page.getByRole('group', { name: 'Pick a day' })).toBeVisible();
+        await expectNoViolations(page, 'week view');
+      });
+
+      test('event details', async ({ page }) => {
+        await open(page, '/');
+        const id = (await page.locator('#events article').first().getAttribute('aria-labelledby'))!.replace(/^event-/, '');
+        await open(page, `/?event=${id}`);
+        await expect(page.locator('#event-detail')).toBeVisible();
+        await expectNoViolations(page, 'event details');
+      });
+
+      if (screen === 'phone') {
+        test('filter panel', async ({ page }) => {
+          await open(page, '/');
+          await page.getByRole('button', { name: /^Filters/ }).click();
+          await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+          await expectNoViolations(page, 'filter panel');
+        });
+      }
+    });
+  }
+}

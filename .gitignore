@@ -24,3 +24,7 @@ Thumbs.db
 # deploy tooling
 .vercel/
 .wrangler/
+
+# Playwright accessibility test output
+test-results/
+playwright-report/

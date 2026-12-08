@@ -1,4 +1,5 @@
 ---
+import { Moon, Sun } from 'lucide-react';
 /**
  * Light/dark switch. The page starts in the visitor's saved choice, or in
  * their device's setting if they haven't chosen (see BaseLayout). Choosing
@@ -11,10 +12,10 @@
   role="switch"
   aria-checked="false"
   data-theme-toggle
-  class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-white/60 px-3 text-sm font-bold text-white hover:bg-white/10"
+  class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-white/60 px-3 text-sm font-semibold text-white hover:bg-white/10"
 >
-  <span aria-hidden="true" class="theme-icon-moon">☾</span>
-  <span aria-hidden="true" class="theme-icon-sun">☀</span>
+  <span aria-hidden="true" class="theme-icon-moon"><Moon size={16} /></span>
+  <span aria-hidden="true" class="theme-icon-sun"><Sun size={16} /></span>
   <span>Dark mode</span>
   <span aria-hidden="true" class="theme-track">
     <span class="theme-thumb"></span>

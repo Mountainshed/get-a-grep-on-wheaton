@@ -31,7 +31,7 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
   <header class="masthead relative bg-masthead text-white">
     {/* A thin white frame inside the red, in the spirit of Wheaton's street banners. */}
     <div aria-hidden="true" class="pointer-events-none absolute inset-2 rounded-sm border border-white/45 sm:inset-3"></div>
-    <div class="relative mx-auto max-w-5xl px-5 pt-8 pb-9 sm:px-6 lg:max-w-[90rem] lg:px-10 lg:pt-6 lg:pb-7">
+    <div class="relative mx-auto max-w-5xl px-5 pt-6 pb-7 sm:px-6 sm:pt-8 sm:pb-9 lg:max-w-[90rem] lg:px-10 lg:pt-6 lg:pb-7">
       <div class="flex items-start justify-between gap-3">
         <p class="pt-2 font-mono text-xs font-semibold tracking-wide text-white">
           Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill
@@ -41,7 +41,7 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
       {/* On desktop the title and the actions share one row, so events start higher up the screen. */}
       <div class="lg:mt-1 lg:flex lg:items-end lg:justify-between lg:gap-10">
         <div class="min-w-0 lg:shrink-0">
-          <h1 class="mt-2 text-4xl leading-[1.05] font-black tracking-tight sm:text-6xl lg:text-4xl lg:whitespace-nowrap xl:text-5xl">
+          <h1 class="mt-2 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl lg:text-4xl lg:whitespace-nowrap xl:text-5xl">
             Get a <span class="rounded-md bg-mark px-2 font-mono text-[#16120f]">GREP</span> on{" "}
             <span class="tracking-[0.04em]">WHEATON</span>
           </h1>
@@ -55,10 +55,9 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
             <span><strong class="text-white">{events.length}</strong> upcoming events from {sourceCount} sources</span>
             <span>Last synced <strong class="text-white">{formatTimestamp(status.last_synced_at)}</strong></span>
           </p>
-          <nav class="mt-5 flex flex-wrap gap-2 lg:mt-3" aria-label="Page sections">
-            <a href="#events" class="btn bg-white text-masthead hover:bg-masthead-tint hover:text-masthead lg:hidden">Search events</a>
-            <a href="#new-to-wheaton" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white lg:hidden">New to Wheaton?</a>
-            <a href="#new-to-wheaton-rail" class="btn hidden border-white/70 text-white hover:bg-white/10 hover:text-white lg:inline-flex">New to Wheaton?</a>
+          {/* Phones use the bottom tab bar instead of these. */}
+          <nav class="mt-3 hidden flex-wrap gap-2 lg:flex" aria-label="Page sections">
+            <a href="#new-to-wheaton-rail" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">New to Wheaton?</a>
             <a href="#subscribe" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">Subscribe</a>
           </nav>
         </div>
@@ -90,4 +89,6 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
   </main>
 
   <SiteFooter status={status} siteUrl={site} />
+  {/* Room for the phone tab bar, so it never covers the end of the footer. */}
+  <div aria-hidden="true" class="h-[calc(3.5rem+env(safe-area-inset-bottom))] lg:hidden"></div>
 </BaseLayout>

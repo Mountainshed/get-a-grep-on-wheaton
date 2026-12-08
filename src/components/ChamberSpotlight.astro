@@ -6,15 +6,19 @@ interface Props {
   events: GrepEvent[];
   calendarUrl: string;
   todayKey: string;
+  /** "rail": the narrow desktop column beside the events. */
+  variant?: 'stacked' | 'rail';
 }
 
-const { events, calendarUrl, todayKey } = Astro.props;
+const { events, calendarUrl, todayKey, variant = 'stacked' } = Astro.props;
+const rail = variant === 'rail';
+const headingId = rail ? 'chamber-heading-rail' : 'chamber-heading';
 const featured = events.slice(0, 3);
 ---
 
-<section aria-labelledby="chamber-heading" class="rounded-xl border-2 border-chamber-strong bg-chamber-bg p-4 sm:p-5">
+<section aria-labelledby={headingId} class:list={['rounded-xl border-2 border-chamber-strong bg-chamber-bg p-4', !rail && 'sm:p-5']}>
   <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-    <h2 id="chamber-heading" class="text-xl font-extrabold">
+    <h2 id={headingId} class:list={['font-extrabold', rail ? 'text-lg' : 'text-xl']}>
       <span aria-hidden="true" class="text-chamber">★</span> Chamber Spotlight
     </h2>
     <p class="text-sm font-semibold text-chamber">Wheaton &amp; Kensington Chamber of Commerce</p>
@@ -22,7 +26,7 @@ const featured = events.slice(0, 3);
 
   {
     featured.length > 0 ? (
-      <ul class="mt-4 grid gap-3 md:grid-cols-3">
+      <ul class:list={['mt-4 grid gap-3', !rail && 'md:grid-cols-3']}>
         {featured.map((event) => {
           const ongoing = startKey(event) < todayKey;
           const tile = dateTile(ongoing ? endKey(event) : startKey(event));
@@ -62,7 +66,7 @@ const featured = events.slice(0, 3);
     )
   }
 
-  <div class="mt-4 flex flex-wrap gap-2">
+  <div class:list={['mt-4 gap-2', rail ? 'grid' : 'flex flex-wrap']}>
     {
       events.length > 0 && (
         <a href="/?chamber=1#events" class="btn bg-ink text-on-ink hover:bg-civic-dark hover:text-on-civic">

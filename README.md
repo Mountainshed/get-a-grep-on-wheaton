@@ -170,9 +170,14 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 | `town` | `wheaton`, `kensington`, `silver-spring`, `glenmont`, `aspen-hill`, `nearby` (comma-separated) |
 | `cat` | `business`, `free`, `family`, `outdoors`, `arts`, `civic` (comma-separated; all must match) |
 | `src` | Source ids, e.g. `wk-chamber,mcpl` |
-| `when` | `today`, `weekend`, `30d` |
+| `when` | `today`, `weekend`, `30d` (ignored by the week view) |
+| `view` | `week` for the week view (the list is the default) |
+| `day` | The day picked in the week view, e.g. `2026-12-12` |
+| `event` | An event id, opened in the details panel |
 
 Example: `/?when=weekend&town=wheaton,kensington&cat=free`.
+
+On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get the stacked single-column layout.
 
 ### Install as an app
 

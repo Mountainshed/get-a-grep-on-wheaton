@@ -180,6 +180,11 @@
     border: 1.5px solid transparent;
   }
 
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .btn-primary {
     background: var(--color-civic);
     color: var(--color-on-civic);
@@ -214,5 +219,111 @@
       flex-wrap: wrap;
       overflow-x: visible;
     }
+  }
+
+  /*
+   * The events area. Phones and tablets stack everything in one column.
+   * From 1024px: filters on the left, events in the middle, and on the
+   * right the Chamber rail, or an event's details once one is picked.
+   */
+  .explorer {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 64rem) {
+    .explorer {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr) 18.5rem;
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'side search right'
+        'side main right';
+      column-gap: 1.75rem;
+      row-gap: 1rem;
+      align-items: start;
+    }
+    .explorer-search {
+      grid-area: search;
+    }
+    .explorer-main {
+      grid-area: main;
+    }
+    .explorer-side,
+    .explorer-right {
+      position: sticky;
+      top: 1rem;
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    .explorer-side {
+      grid-area: side;
+      grid-row: 1 / -1;
+      padding: 0.15rem 0.25rem 1rem 0.1rem;
+    }
+    .explorer-right {
+      grid-area: right;
+      grid-row: 1 / -1;
+    }
+
+    /* Filter chips become a tidy list of rows in the sidebar. */
+    .explorer-side .scroll-row {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 0.125rem;
+      padding: 0;
+    }
+    .explorer-side .chip {
+      justify-content: space-between;
+      white-space: normal;
+      text-align: left;
+      border-color: transparent;
+      background: transparent;
+      border-radius: 0.5rem;
+      min-height: 2.25rem;
+      padding: 0.3rem 0.6rem;
+    }
+    .explorer-side .chip:hover {
+      border-color: transparent;
+      background: var(--color-civic-soft);
+    }
+    .explorer-side .chip[aria-pressed='true'] {
+      background: var(--color-ink);
+      color: var(--color-on-ink);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .explorer {
+      grid-template-columns: 15rem minmax(0, 1fr) 22rem;
+      column-gap: 2.25rem;
+    }
+  }
+
+  /* List / Week switch */
+  .segmented {
+    display: inline-flex;
+    border: 1.5px solid var(--color-line-strong);
+    border-radius: 0.5rem;
+    padding: 0.15rem;
+    background: var(--color-card);
+  }
+  .segmented button {
+    min-height: 2.1rem;
+    padding: 0.25rem 0.85rem;
+    border-radius: 0.35rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-ink-soft);
+  }
+  .segmented button:hover {
+    color: var(--color-ink);
+  }
+  .segmented button[aria-pressed='true'] {
+    background: var(--color-ink);
+    color: var(--color-on-ink);
   }
 }

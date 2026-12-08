@@ -11,7 +11,7 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
   );
 }
 
-const CATEGORY_STYLES: Record<string, string> = {
+export const CATEGORY_STYLES: Record<string, string> = {
   Free: 'bg-free-bg text-ok border-free-line',
   'Networking/Business': 'bg-civic-soft text-civic border-civic-line',
 };
@@ -20,9 +20,13 @@ interface Props {
   event: ClientEvent;
   terms: string[];
   ongoing?: boolean;
+  /** This event is open in the details panel. */
+  selected?: boolean;
+  /** Desktop: the title opens the details panel instead of the source page. */
+  onSelect?: (id: string) => void;
 }
 
-export default function EventCard({ event, terms, ongoing = false }: Props) {
+export default function EventCard({ event, terms, ongoing = false, selected = false, onSelect }: Props) {
   const [expanded, setExpanded] = useState(false);
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
   const longDescription = event.description.length > 180;
@@ -31,20 +35,33 @@ export default function EventCard({ event, terms, ongoing = false }: Props) {
   return (
     <article
       aria-labelledby={titleId}
-      className={`rounded-lg border bg-card p-4 sm:grid sm:grid-cols-[8.5rem_1fr] sm:gap-4 ${
+      className={`rounded-lg border bg-card p-4 @lg:grid @lg:grid-cols-[8.5rem_1fr] @lg:gap-4 ${
         event.is_chamber_event ? 'border-chamber-strong border-l-[6px]' : 'border-line'
-      }`}
+      } ${selected ? 'outline-3 outline-offset-2 outline-civic' : ''}`}
     >
-      <p className="font-mono text-sm font-semibold text-ink-soft sm:pt-0.5">
+      <p className="font-mono text-sm font-semibold text-ink-soft @lg:pt-0.5">
         {ongoing ? `Through ${formatDayShort(endKey(event))}` : formatWhen(event)}
       </p>
 
-      <div className="mt-1 min-w-0 sm:mt-0">
+      <div className="mt-1 min-w-0 @lg:mt-0">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
           <h3 id={titleId} className="min-w-0 flex-1 text-lg leading-snug font-bold">
-            <a href={event.source_url} target="_blank" rel="noopener" className="text-ink hover:text-civic">
-              <Highlighted text={event.title} terms={terms} />
-            </a>
+            {onSelect ? (
+              <button
+                type="button"
+                data-event-button={event.id}
+                aria-expanded={selected}
+                aria-controls={selected ? 'event-detail' : undefined}
+                onClick={() => onSelect(event.id)}
+                className="text-left text-ink underline-offset-4 hover:text-civic hover:underline"
+              >
+                <Highlighted text={event.title} terms={terms} />
+              </button>
+            ) : (
+              <a href={event.source_url} target="_blank" rel="noopener" className="text-ink hover:text-civic">
+                <Highlighted text={event.title} terms={terms} />
+              </a>
+            )}
           </h3>
           {event.is_chamber_event && (
             <span className="rounded bg-chamber-strong px-2 py-0.5 text-xs font-extrabold tracking-wide text-ink uppercase">

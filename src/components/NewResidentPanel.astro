@@ -1,11 +1,19 @@
 ---
 import { NEW_RESIDENT_RESOURCES } from '../lib/resources';
+
+interface Props {
+  /** "rail": the narrow desktop column beside the events. */
+  variant?: 'stacked' | 'rail';
+}
+
+const { variant = 'stacked' } = Astro.props;
+const rail = variant === 'rail';
 ---
 
-<details class="group rounded-xl border border-line bg-card" id="new-to-wheaton">
-  <summary class="flex items-center justify-between gap-3 rounded-xl p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+<details class="group rounded-xl border border-line bg-card" id={rail ? 'new-to-wheaton-rail' : 'new-to-wheaton'}>
+  <summary class:list={['flex cursor-pointer items-center justify-between gap-3 rounded-xl p-4 [&::-webkit-details-marker]:hidden', !rail && 'sm:p-5']}>
     <span>
-      <span class="block text-xl font-extrabold">New to Wheaton?</span>
+      <span class:list={['block font-extrabold', rail ? 'text-lg' : 'text-xl']}>New to Wheaton?</span>
       <span class="block text-sm text-ink-soft">Resident essentials: downtown, transit, county services and the Chamber.</span>
     </span>
     <span
@@ -15,7 +23,7 @@ import { NEW_RESIDENT_RESOURCES } from '../lib/resources';
       +
     </span>
   </summary>
-  <div class="grid gap-6 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+  <div class:list={['grid gap-6 border-t border-line p-4', !rail && 'sm:grid-cols-2 sm:p-5 lg:grid-cols-4']}>
     {
       NEW_RESIDENT_RESOURCES.map((group) => (
         <div>

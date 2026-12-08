@@ -14,7 +14,10 @@ import {
   type FilterState,
 } from '../lib/filters';
 import { addDays, easternDateKey, formatDayLong, startKey } from '../lib/time';
+import { DEFAULT_VIEW, parseView, withView, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
+import EventDetail from './EventDetail';
+import WeekView from './WeekView';
 
 const PAGE_SIZE = 40;
 
@@ -33,6 +36,22 @@ interface Props {
   sources: SourceOption[];
   /** Build timestamp, so server and first client render agree on "now". */
   renderedAt: string;
+  /** Desktop right-hand column (Chamber spotlight, new-resident links), rendered by Astro. */
+  rail?: ReactNode;
+}
+
+const DESKTOP_QUERY = '(min-width: 64rem)';
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setMatches(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
 }
 
 function toggle<T>(list: T[], value: T): T[] {
@@ -70,7 +89,7 @@ function groupByDay(events: ClientEvent[], todayKey: string): Group[] {
   return result;
 }
 
-export default function EventExplorer({ initialEvents, total, dataUrl, sources, renderedAt }: Props) {
+export default function EventExplorer({ initialEvents, total, dataUrl, sources, renderedAt, rail }: Props) {
   const [events, setEvents] = useState<ClientEvent[]>(initialEvents);
   const [loaded, setLoaded] = useState(initialEvents.length >= total);
   const [loadError, setLoadError] = useState(false);
@@ -78,12 +97,15 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const [now, setNow] = useState(() => new Date(renderedAt));
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [shareMessage, setShareMessage] = useState('');
+  const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const urlReady = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // After hydration: read filters from the URL, use the real clock, load all events.
   useEffect(() => {
     setFilters(parseFilters(window.location.search));
+    setView(parseView(window.location.search));
     setNow(new Date());
     urlReady.current = true;
     const tick = window.setInterval(() => setNow(new Date()), 60_000);
@@ -100,16 +122,17 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     return () => window.clearInterval(tick);
   }, [dataUrl, initialEvents.length, total]);
 
-  // Keep the URL in step with the filters so any view can be shared.
+  // Keep the URL in step with the filters and view so any view can be shared.
   useEffect(() => {
     if (!urlReady.current) return;
-    const qs = serializeFilters(filters);
+    const qs = withView(serializeFilters(filters), view);
     const url = `${window.location.pathname}${qs}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, '', url);
     }
-    setVisible(PAGE_SIZE);
-  }, [filters]);
+  }, [filters, view]);
+
+  useEffect(() => setVisible(PAGE_SIZE), [filters]);
 
   // Press "/" anywhere to jump to the search box.
   useEffect(() => {
@@ -128,7 +151,35 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const update = useCallback((patch: Partial<FilterState>) => setFilters((f) => ({ ...f, ...patch })), []);
 
   const results = useMemo(() => filterEvents(events, filters, now), [events, filters, now]);
+  // The week view has its own day picker, so it ignores the "When" filter.
+  const weekResults = useMemo(
+    () => (view.view === 'week' ? filterEvents(events, { ...filters, when: 'all' }, now) : []),
+    [events, filters, now, view.view],
+  );
   const todayKey = easternDateKey(now);
+  const selected = useMemo(() => (view.event ? events.find((e) => e.id === view.event) ?? null : null), [events, view.event]);
+
+  // A shared link to an event that has since ended (or never existed): drop it once everything has loaded.
+  useEffect(() => {
+    if (view.event && !selected && (loaded || loadError)) setView((v) => ({ ...v, event: null }));
+  }, [view.event, selected, loaded, loadError]);
+
+  const selectEvent = useCallback((id: string) => {
+    setView((v) => ({ ...v, event: v.event === id ? null : id }));
+  }, []);
+
+  const closeEvent = useCallback(() => {
+    const id = view.event;
+    setView((v) => ({ ...v, event: null }));
+    // Return focus to the event the panel was opened from.
+    window.requestAnimationFrame(() => {
+      const trigger = id ? document.querySelector<HTMLElement>(`[data-event-button="${CSS.escape(id)}"]`) : null;
+      (trigger ?? searchRef.current)?.focus();
+    });
+  }, [view.event]);
+
+  const onSelect = isDesktop ? selectEvent : undefined;
+  const weekMode = view.view === 'week';
   const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey), [results, visible, todayKey]);
   const terms = useMemo(() => tokenize(filters.q).include, [filters.q]);
 
@@ -170,75 +221,79 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   }, [events, now]);
   const hiddenTowns = TOWN_OPTIONS.filter((t) => townTotals[t] === 0 && !filters.towns.includes(t));
 
-  return (
-    <section id="events" aria-labelledby="events-heading" className="scroll-mt-4">
-      <h2 id="events-heading" className="sr-only">
-        Events
-      </h2>
+  const searchForm = (
+    <form role="search" className="explorer-search" onSubmit={(e) => e.preventDefault()}>
+      <label htmlFor="grep" className="mb-1.5 block text-sm font-bold">
+        Search events <span className="font-normal text-ink-soft">(titles, places, organizers, descriptions)</span>
+      </label>
+      <div className="flex items-stretch overflow-hidden rounded-lg border-2 border-ink bg-card focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-civic">
+        <span aria-hidden="true" className="flex items-center bg-tile px-3 font-mono text-sm font-bold text-mark select-none">
+          grep&nbsp;-i
+        </span>
+        <input
+          ref={searchRef}
+          id="grep"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          placeholder='jazz, storytime, "town plaza", -virtual'
+          value={filters.q}
+          onChange={(e) => update({ q: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && filters.q) {
+              e.preventDefault();
+              update({ q: '' });
+            }
+          }}
+          className="min-w-0 flex-1 bg-transparent px-3 py-3 font-mono text-base text-ink outline-none placeholder:text-ink-soft/70"
+        />
+        {filters.q && (
+          <button type="button" onClick={() => update({ q: '' })} className="px-3 text-sm font-bold text-ink-soft hover:text-ink">
+            Clear<span className="sr-only"> search</span>
+          </button>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-soft">
+        Every word must match. Use quotes for a phrase and a minus sign to exclude a word. Press{' '}
+        <kbd className="rounded border border-line-strong bg-card px-1 font-mono">/</kbd> to search from anywhere.
+      </p>
+    </form>
+  );
 
-      {/* GREP bar */}
-      <form role="search" className="relative" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor="grep" className="mb-1.5 block text-sm font-bold">
-          Search events <span className="font-normal text-ink-soft">(titles, places, organizers, descriptions)</span>
-        </label>
-        <div className="flex items-stretch overflow-hidden rounded-lg border-2 border-ink bg-card focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-civic">
-          <span aria-hidden="true" className="flex items-center bg-tile px-3 font-mono text-sm font-bold text-mark select-none">
-            grep&nbsp;-i
+  const filterPanel = (
+    <div className="explorer-side space-y-3 lg:space-y-5" aria-label="Filters" role="group">
+      <h2 className="hidden text-xs font-extrabold tracking-wider text-ink-soft uppercase lg:block">Filters</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-pressed={filters.chamber}
+          onClick={() => update({ chamber: !filters.chamber })}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full border-2 px-4 text-sm font-extrabold lg:w-full lg:justify-between lg:rounded-lg lg:px-3 ${
+            filters.chamber
+              ? 'border-chamber-strong bg-chamber-strong text-[#111418]'
+              : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-chamber-hover'
+          }`}
+        >
+          <span>
+            <span aria-hidden="true">★</span> <span className="lg:hidden">Chamber of Commerce events</span>
+            <span className="hidden lg:inline">Chamber events</span>
           </span>
-          <input
-            ref={searchRef}
-            id="grep"
-            type="search"
-            inputMode="search"
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            placeholder='jazz, storytime, "town plaza", -virtual'
-            value={filters.q}
-            onChange={(e) => update({ q: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && filters.q) {
-                e.preventDefault();
-                update({ q: '' });
-              }
-            }}
-            className="min-w-0 flex-1 bg-transparent px-3 py-3 font-mono text-base text-ink outline-none placeholder:text-ink-soft/70"
-          />
-          {filters.q && (
-            <button type="button" onClick={() => update({ q: '' })} className="px-3 text-sm font-bold text-ink-soft hover:text-ink">
-              Clear<span className="sr-only"> search</span>
-            </button>
-          )}
-        </div>
-        <p className="mt-1.5 text-xs text-ink-soft">
-          Every word must match. Use quotes for a phrase and a minus sign to exclude a word. Press{' '}
-          <kbd className="rounded border border-line-strong bg-card px-1 font-mono">/</kbd> to search from anywhere.
-        </p>
-      </form>
-
-      {/* Filters */}
-      <div className="mt-4 space-y-3" aria-label="Filters" role="group">
-        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip-count">{counts.chamber}</span>
+        </button>
+        {!isDefault(filters) && (
           <button
             type="button"
-            aria-pressed={filters.chamber}
-            onClick={() => update({ chamber: !filters.chamber })}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-full border-2 px-4 text-sm font-extrabold ${
-              filters.chamber
-                ? 'border-chamber-strong bg-chamber-strong text-[#111418]'
-                : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-chamber-hover'
-            }`}
+            className="-my-1 py-1 text-sm font-bold text-civic underline underline-offset-2"
+            onClick={() => setFilters(DEFAULT_FILTERS)}
           >
-            <span aria-hidden="true">★</span> Chamber of Commerce events
-            <span className="chip-count">{counts.chamber}</span>
+            Clear all filters
           </button>
-          {!isDefault(filters) && (
-            <button type="button" className="text-sm font-bold text-civic underline underline-offset-2" onClick={() => setFilters(DEFAULT_FILTERS)}>
-              Clear all filters
-            </button>
-          )}
-        </div>
+        )}
+      </div>
 
+      {!weekMode && (
         <FilterRow label="When">
           {TIMEFRAMES.map((t) => (
             <button key={t} type="button" className="chip" aria-pressed={filters.when === t} onClick={() => update({ when: t })}>
@@ -246,82 +301,69 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             </button>
           ))}
         </FilterRow>
+      )}
 
-        <FilterRow label="Town">
-          {TOWN_OPTIONS.filter((t) => !hiddenTowns.includes(t)).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="chip"
-              aria-pressed={filters.towns.includes(t)}
-              onClick={() => update({ towns: toggle(filters.towns, t) })}
-            >
-              {t} <span className="chip-count">{counts.towns[t]}</span>
-            </button>
-          ))}
-        </FilterRow>
-
-        <FilterRow label="Category">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className="chip"
-              aria-pressed={filters.categories.includes(c)}
-              onClick={() => update({ categories: toggle(filters.categories, c) })}
-            >
-              {c} <span className="chip-count">{counts.categories[c]}</span>
-            </button>
-          ))}
-        </FilterRow>
-
-        <FilterRow label="Source">
-          {sources.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="chip"
-              aria-pressed={filters.sources.includes(s.id)}
-              onClick={() => update({ sources: toggle(filters.sources, s.id) })}
-            >
-              {s.isChamber ? '★ ' : ''}
-              {s.name} <span className="chip-count">{counts.sources[s.id]}</span>
-            </button>
-          ))}
-        </FilterRow>
-      </div>
-
-      {/* Result summary */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
-        <p aria-live="polite" className="font-mono text-sm">
-          <strong className="text-base">{results.length}</strong> {results.length === 1 ? 'event' : 'events'}
-          {!loaded && !loadError && <span className="text-ink-soft"> · loading all events…</span>}
-          {loadError && <span className="text-warn"> · showing the first {events.length} only (offline?)</span>}
-        </p>
-        <div className="flex items-center gap-2">
-          {shareMessage && (
-            <span role="status" className="text-sm font-semibold text-ok">
-              {shareMessage}
-            </span>
-          )}
-          <button type="button" className="btn btn-outline" onClick={share}>
-            Share this view
+      <FilterRow label="Town">
+        {TOWN_OPTIONS.filter((t) => !hiddenTowns.includes(t)).map((t) => (
+          <button
+            key={t}
+            type="button"
+            className="chip"
+            aria-pressed={filters.towns.includes(t)}
+            onClick={() => update({ towns: toggle(filters.towns, t) })}
+          >
+            {t} <span className="chip-count">{counts.towns[t]}</span>
           </button>
-        </div>
-      </div>
+        ))}
+      </FilterRow>
 
-      {/* Results */}
-      {results.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-dashed border-line-strong bg-card p-6 text-center">
-          <p className="font-bold">No events match.</p>
-          <p className="mt-1 text-ink-soft">Try removing a filter or searching for something broader.</p>
-          {!isDefault(filters) && (
-            <button type="button" className="btn btn-primary mt-4" onClick={() => setFilters(DEFAULT_FILTERS)}>
-              Clear all filters
-            </button>
-          )}
-        </div>
-      ) : (
+      <FilterRow label="Category">
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="chip"
+            aria-pressed={filters.categories.includes(c)}
+            onClick={() => update({ categories: toggle(filters.categories, c) })}
+          >
+            {c} <span className="chip-count">{counts.categories[c]}</span>
+          </button>
+        ))}
+      </FilterRow>
+
+      <FilterRow label="Source">
+        {sources.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className="chip"
+            aria-pressed={filters.sources.includes(s.id)}
+            onClick={() => update({ sources: toggle(filters.sources, s.id) })}
+          >
+            <span>
+              {s.isChamber ? '★ ' : ''}
+              {s.name}
+            </span>{' '}
+            <span className="chip-count">{counts.sources[s.id]}</span>
+          </button>
+        ))}
+      </FilterRow>
+    </div>
+  );
+
+  const listView =
+    results.length === 0 ? (
+      <div className="mt-6 rounded-lg border border-dashed border-line-strong bg-card p-6 text-center">
+        <p className="font-bold">No events match.</p>
+        <p className="mt-1 text-ink-soft">Try removing a filter or searching for something broader.</p>
+        {!isDefault(filters) && (
+          <button type="button" className="btn btn-primary mt-4" onClick={() => setFilters(DEFAULT_FILTERS)}>
+            Clear all filters
+          </button>
+        )}
+      </div>
+    ) : (
+      <>
         <div className="mt-4 space-y-8">
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`day-${group.key}`}>
@@ -333,29 +375,108 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               </h3>
               <div className="space-y-3">
                 {group.events.map((event) => (
-                  <EventCard key={event.id} event={event} terms={terms} ongoing={group.ongoing} />
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    terms={terms}
+                    ongoing={group.ongoing}
+                    selected={event.id === view.event}
+                    onSelect={onSelect}
+                  />
                 ))}
               </div>
             </section>
           ))}
         </div>
-      )}
+        {results.length > visible && (
+          <div className="mt-6 text-center">
+            <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+              Show {Math.min(PAGE_SIZE, results.length - visible)} more ({results.length - visible} left)
+            </button>
+          </div>
+        )}
+      </>
+    );
 
-      {results.length > visible && (
-        <div className="mt-6 text-center">
-          <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-            Show {Math.min(PAGE_SIZE, results.length - visible)} more ({results.length - visible} left)
-          </button>
+  const shownCount = weekMode ? weekResults.length : results.length;
+
+  return (
+    <section id="events" aria-labelledby="events-heading" className="explorer scroll-mt-4">
+      <h2 id="events-heading" className="sr-only">
+        Events
+      </h2>
+
+      {searchForm}
+      {filterPanel}
+
+      {/* Event details: the right-hand column on desktop, above the results on smaller screens. */}
+      {selected && (
+        <div className="explorer-right">
+          <EventDetail event={selected} onClose={closeEvent} />
         </div>
       )}
+
+      <div className="explorer-main @container min-w-0">
+        {/* Result summary */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
+          <p aria-live="polite" className="font-mono text-sm">
+            <strong className="text-base">{shownCount}</strong> {shownCount === 1 ? 'event' : 'events'}
+            {weekMode && <span className="text-ink-soft"> in all</span>}
+            {!loaded && !loadError && <span className="text-ink-soft"> · loading all events…</span>}
+            {loadError && <span className="text-warn"> · showing the first {events.length} only (offline?)</span>}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {shareMessage && (
+              <span role="status" className="text-sm font-semibold text-ok">
+                {shareMessage}
+              </span>
+            )}
+            <div role="group" aria-label="Show events as" className="segmented">
+              <button type="button" aria-pressed={!weekMode} onClick={() => setView((v) => ({ ...v, view: 'list' }))}>
+                List
+              </button>
+              <button
+                type="button"
+                aria-pressed={weekMode}
+                onClick={() => setView((v) => ({ ...v, view: 'week', day: v.day ?? todayKey }))}
+              >
+                Week
+              </button>
+            </div>
+            <button type="button" className="btn btn-outline" onClick={share}>
+              Share this view
+            </button>
+          </div>
+        </div>
+
+        {weekMode ? (
+          <div className="mt-4">
+            <WeekView
+              events={weekResults}
+              todayKey={todayKey}
+              day={view.day ?? todayKey}
+              onDayChange={(day) => setView((v) => ({ ...v, day }))}
+              selectedId={view.event}
+              onSelect={onSelect}
+            />
+          </div>
+        ) : (
+          listView
+        )}
+      </div>
+
+      {/* Desktop only: the Chamber rail, which the details panel replaces while it is open. */}
+      {rail && <div className={selected ? 'hidden' : 'explorer-right hidden lg:block'}>{rail}</div>}
     </section>
   );
 }
 
 function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="md:flex md:items-baseline md:gap-3">
-      <p className="mb-1 text-xs font-extrabold tracking-wider text-ink-soft uppercase md:mb-0 md:w-20 md:shrink-0">{label}</p>
+    <div role="group" aria-label={label} className="md:flex md:items-baseline md:gap-3 lg:block">
+      <p className="mb-1 text-xs font-extrabold tracking-wider text-ink-soft uppercase md:mb-0 md:w-20 md:shrink-0 lg:mb-1 lg:w-auto">
+        {label}
+      </p>
       <div className="scroll-row">{children}</div>
     </div>
   );

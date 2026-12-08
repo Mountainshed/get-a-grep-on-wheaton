@@ -76,6 +76,55 @@ for (const theme of ['light', 'dark'] as const) {
           await expectNoViolations(page, 'filter panel');
         });
       }
+
+      // The Spanish page: same layout, longer words.
+      test('Spanish: event list, quick pick and saved view', async ({ page }) => {
+        await open(page, '/es/');
+        await expect(page.locator('html')).toHaveAttribute('lang', 'es-US');
+        await expectNoViolations(page, 'Spanish event list');
+        await page.getByRole('group', { name: 'Atajos' }).getByRole('button', { name: 'Gratis para niños' }).click();
+        await page.locator('#events article').first().getByRole('button', { name: /^Guardar/ }).click();
+        await open(page, '/es/?view=saved');
+        await expect(page.getByText(/1 evento guardado/)).toBeVisible();
+        await expectNoViolations(page, 'Spanish saved view');
+      });
+
+      if (screen === 'phone') {
+        test('Spanish: filter panel', async ({ page }) => {
+          await open(page, '/es/');
+          await page.getByRole('button', { name: /^Filtros/ }).click();
+          const dialog = page.getByRole('dialog', { name: 'Filtros' });
+          await expect(dialog).toBeVisible();
+          await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+          await expectNoViolations(page, 'Spanish filter panel');
+        });
+      } else {
+        test('Spanish: event details and week view', async ({ page }) => {
+          await open(page, '/es/');
+          const id = (await page.locator('#events article').first().getAttribute('aria-labelledby'))!.replace(/^event-/, '');
+          await open(page, `/es/?event=${id}`);
+          await expect(page.locator('#event-detail')).toBeVisible();
+          await expectNoViolations(page, 'Spanish event details');
+          await page.getByRole('group', { name: 'Mostrar eventos como' }).getByRole('button', { name: 'Semana' }).click();
+          await expect(page.getByRole('group', { name: 'Elija un día' })).toBeVisible();
+          await expectNoViolations(page, 'Spanish week view');
+        });
+      }
     });
   }
 }
+
+test.describe('Spanish-speaking visitor on the English page', () => {
+  test.use({ locale: 'es-US', viewport: SCREENS.phone });
+
+  test('sees the offer of the Spanish page, which keeps their filters', async ({ page }) => {
+    await open(page, '/?when=weekend');
+    const banner = page.locator('#lang-banner');
+    await expect(banner).toBeVisible();
+    await expectNoViolations(page, 'language banner');
+    await banner.getByRole('link', { name: 'Ver en español' }).click();
+    await expect(page).toHaveURL(/\/es\/\?when=weekend/);
+    await open(page, '/');
+    await expect(page.locator('#lang-banner')).toBeHidden();
+  });
+});

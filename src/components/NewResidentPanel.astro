@@ -1,21 +1,25 @@
 ---
 import { ExternalLink, Plus } from 'lucide-react';
-import { NEW_RESIDENT_RESOURCES } from '../lib/resources';
+import { newResidentResources } from '../lib/resources';
+import type { Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
 
 interface Props {
   /** "rail": the narrow desktop column beside the events. */
   variant?: 'stacked' | 'rail';
+  lang?: Lang;
 }
 
-const { variant = 'stacked' } = Astro.props;
+const { variant = 'stacked', lang = 'en' } = Astro.props;
 const rail = variant === 'rail';
+const t = UI[lang].newHere;
 ---
 
 <details class="group rounded-xl border border-line bg-card" id={rail ? 'new-to-wheaton-rail' : 'new-to-wheaton'}>
   <summary class:list={['flex cursor-pointer items-center justify-between gap-3 rounded-xl p-4 [&::-webkit-details-marker]:hidden', !rail && 'sm:p-5']}>
     <span>
-      <span class:list={['block font-bold', rail ? 'text-lg' : 'text-xl']}>New to Wheaton?</span>
-      <span class="block text-sm text-ink-soft">Resident essentials: downtown, transit, county services and the Chamber.</span>
+      <span class:list={['block font-bold', rail ? 'text-lg' : 'text-xl']}>{t.title}</span>
+      <span class="block text-sm text-ink-soft">{t.subtitle}</span>
     </span>
     <span
       aria-hidden="true"
@@ -26,7 +30,7 @@ const rail = variant === 'rail';
   </summary>
   <div class:list={['grid gap-6 border-t border-line p-4', !rail && 'sm:grid-cols-2 sm:p-5 lg:grid-cols-4']}>
     {
-      NEW_RESIDENT_RESOURCES.map((group) => (
+      newResidentResources(lang).map((group) => (
         <div>
           <h3 class="text-xs font-semibold tracking-wider text-ink-soft uppercase">{group.heading}</h3>
           <ul class="mt-2 space-y-3">

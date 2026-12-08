@@ -1,18 +1,25 @@
 ---
 import '../styles/global.css';
+import { LANGS, LOCALES, type Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
 
 interface Props {
   title: string;
   description: string;
+  lang?: Lang;
+  /** The same page in every language (path per language), for hreflang links. */
+  alternates?: Record<Lang, string>;
 }
 
-const { title, description } = Astro.props;
+const { title, description, lang = 'en', alternates } = Astro.props;
+const ui = UI[lang];
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const manifest = lang === 'en' ? '/manifest.webmanifest' : `/${lang}/manifest.webmanifest`;
 const registerServiceWorker = import.meta.env.PROD;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={LOCALES[lang]}>
   <head>
     <meta charset="utf-8" />
     <script is:inline>
@@ -34,8 +41,18 @@ const registerServiceWorker = import.meta.env.PROD;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {
+      alternates && (
+        <>
+          {LANGS.map((l) => (
+            <link rel="alternate" hreflang={l} href={new URL(alternates[l], Astro.site)} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={new URL(alternates.en, Astro.site)} />
+        </>
+      )
+    }
 
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href={manifest} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -54,6 +71,8 @@ const registerServiceWorker = import.meta.env.PROD;
     <link rel="alternate" type="text/calendar" title="Wheaton-area events (iCal)" href="/feed.ics" />
 
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content={ui.meta.ogLocale} />
+    {alternates && LANGS.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={UI[l].meta.ogLocale} />)}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -64,7 +83,7 @@ const registerServiceWorker = import.meta.env.PROD;
       href="#events"
       class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:px-4 focus:py-2 focus:font-bold"
     >
-      Skip to events
+      {ui.skipToEvents}
     </a>
     <slot />
     {

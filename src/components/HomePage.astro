@@ -1,0 +1,171 @@
+---
+/**
+ * The home page, in any language. src/pages/index.astro (English) and
+ * src/pages/es/index.astro (Spanish) each render it with their language.
+ */
+import { Languages } from 'lucide-react';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ChamberSpotlight from './ChamberSpotlight.astro';
+import EventExplorer from './EventExplorer';
+import NewResidentPanel from './NewResidentPanel.astro';
+import SiteFooter from './SiteFooter.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import { getChamberEvents, getEvents, getSyncStatus, siteUrl, toClientEvent } from '../lib/data';
+import { easternDateKey, formatTimestamp } from '../lib/time';
+import { HOME_PATH, LANG_NAMES, type Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const ui = UI[lang];
+const other: Lang = lang === 'en' ? 'es' : 'en';
+
+const INITIAL_COUNT = 40;
+
+const events = getEvents();
+const status = getSyncStatus();
+const renderedAt = new Date().toISOString();
+const todayKey = easternDateKey(new Date(renderedAt));
+const sources = status.sources
+  .filter((s) => s.enabled)
+  .map((s) => ({ id: s.id, name: s.name, isChamber: s.is_chamber }));
+const sourceCount = sources.length;
+const chamberSource = status.sources.find((s) => s.is_chamber);
+const site = siteUrl(Astro.site);
+const chamberEvents = getChamberEvents();
+const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/members-calendar/';
+---
+
+<BaseLayout title={ui.meta.title} description={ui.meta.description} lang={lang} alternates={HOME_PATH}>
+  {
+    lang === 'en' && (
+      <div id="lang-banner" hidden lang="es" class="border-b-2 border-chamber-strong bg-chamber-bg">
+        <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 lg:max-w-[90rem] lg:px-8">
+          <p class="font-semibold">{ui.language.banner}</p>
+          <div class="flex gap-2">
+            <a href={HOME_PATH.es} hreflang="es" data-lang-switch={HOME_PATH.es} class="btn btn-sm btn-primary">
+              {ui.language.bannerAction}
+            </a>
+            <button type="button" data-lang-banner-close class="btn btn-sm btn-outline">
+              {ui.language.bannerDismiss}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <header class="masthead relative bg-masthead text-white">
+    {/* A thin white frame inside the red, in the spirit of Wheaton's street banners. */}
+    <div aria-hidden="true" class="pointer-events-none absolute inset-2 rounded-sm border border-white/45 sm:inset-3"></div>
+    <div class="relative mx-auto max-w-5xl px-5 pt-6 pb-7 sm:px-6 sm:pt-8 sm:pb-9 lg:max-w-[90rem] lg:px-10 lg:pt-6 lg:pb-7">
+      <div class="flex items-start justify-between gap-3">
+        <p class="hidden pt-2 font-mono text-xs font-semibold tracking-wide text-white sm:block">
+          {ui.header.towns}
+        </p>
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
+          <a
+            href={HOME_PATH[other]}
+            hreflang={other}
+            lang={other}
+            data-lang-switch={HOME_PATH[other]}
+            class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/60 px-3 text-sm font-semibold text-white hover:bg-white/10 hover:text-white"
+          >
+            <Languages aria-hidden="true" size={16} />
+            {LANG_NAMES[other]}
+          </a>
+          <ThemeToggle lang={lang} />
+        </div>
+      </div>
+      {/* On desktop the title and the actions share one row, so events start higher up the screen. */}
+      <div class="lg:mt-1 lg:flex lg:items-end lg:justify-between lg:gap-10">
+        <div class="min-w-0 lg:shrink-0">
+          <h1 class="mt-2 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl lg:text-4xl lg:whitespace-nowrap xl:text-5xl">
+            <span lang="en">
+              Get a <span class="rounded-md bg-mark px-2 font-mono text-[#16120f]">GREP</span> on{" "}
+              <span class="tracking-[0.04em]">WHEATON</span>
+            </span>
+          </h1>
+          <p class="mt-3 max-w-2xl text-lg text-masthead-tint lg:mt-2 lg:max-w-md lg:text-base">
+            {ui.header.tagline}
+          </p>
+          <p class="mt-3 font-mono text-xs font-semibold tracking-wide text-white sm:hidden">{ui.header.towns}</p>
+        </div>
+        <div class="lg:flex lg:min-w-0 lg:flex-col lg:items-end">
+          <p class="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm text-masthead-tint lg:mt-0 lg:justify-end">
+            <span><strong class="text-white">{events.length}</strong> {ui.header.upcomingFrom(sourceCount)}</span>
+            <span>{ui.header.lastSynced} <strong class="text-white">{formatTimestamp(status.last_synced_at, lang)}</strong></span>
+          </p>
+          {/* Phones use the bottom tab bar instead of these. */}
+          <nav class="mt-3 hidden flex-wrap gap-2 lg:flex" aria-label={ui.header.pageSections}>
+            <a href="#new-to-wheaton-rail" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">{ui.header.newHere}</a>
+            <a href="#subscribe" class="btn border-white/70 text-white hover:bg-white/10 hover:text-white">{ui.header.subscribe}</a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+  {/* Gold, the third Wheaton color, as a rule under the header. */}
+  <div aria-hidden="true" class="h-1.5 bg-chamber-strong"></div>
+
+  <main class="mx-auto max-w-5xl space-y-6 px-4 py-6 lg:max-w-[90rem] lg:px-8">
+    {ui.language.contentNote && <p class="text-sm text-ink-soft">{ui.language.contentNote}</p>}
+    {/* Phones and tablets: Chamber and new-resident panels above the search. Desktop shows them in the right-hand column. */}
+    <div class="space-y-6 lg:hidden">
+      <ChamberSpotlight events={chamberEvents} calendarUrl={chamberCalendar} todayKey={todayKey} lang={lang} />
+      <NewResidentPanel lang={lang} />
+    </div>
+    <EventExplorer
+      client:load
+      initialEvents={events.slice(0, INITIAL_COUNT).map(toClientEvent)}
+      total={events.length}
+      dataUrl="/events.json"
+      sources={sources}
+      renderedAt={renderedAt}
+      lang={lang}
+    >
+      <div slot="rail" class="space-y-4">
+        <ChamberSpotlight events={chamberEvents} calendarUrl={chamberCalendar} todayKey={todayKey} variant="rail" lang={lang} />
+        <NewResidentPanel variant="rail" lang={lang} />
+      </div>
+    </EventExplorer>
+  </main>
+
+  <SiteFooter status={status} siteUrl={site} lang={lang} />
+  {/* Room for the phone tab bar, so it never covers the end of the footer. */}
+  <div aria-hidden="true" class="h-[calc(3.5rem+env(safe-area-inset-bottom))] lg:hidden"></div>
+
+  <script is:inline>
+    (function () {
+      // The language links keep the current search, filters and open event.
+      document.querySelectorAll('[data-lang-switch]').forEach(function (link) {
+        link.addEventListener('click', function () {
+          link.href = link.getAttribute('data-lang-switch') + window.location.search + window.location.hash;
+          try {
+            localStorage.setItem('lang-chosen', '1');
+          } catch (e) {}
+        });
+      });
+
+      // English page only: offer Spanish to visitors whose device prefers it. Never redirect.
+      var banner = document.getElementById('lang-banner');
+      if (!banner) return;
+      var chosen = null;
+      try {
+        chosen = localStorage.getItem('lang-chosen');
+      } catch (e) {}
+      var prefers = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+      if (chosen || !/^es\b/i.test(prefers)) return;
+      banner.hidden = false;
+      banner.querySelector('[data-lang-banner-close]').addEventListener('click', function () {
+        banner.hidden = true;
+        try {
+          localStorage.setItem('lang-chosen', '1');
+        } catch (e) {}
+      });
+    })();
+  </script>
+</BaseLayout>

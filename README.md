@@ -11,6 +11,9 @@ Commerce events first, and can be installed on a phone like an app.
   (for example `holiday -virtual`). Press <kbd>/</kbd> anywhere to jump to the search box.
 - **Filters.** A Chamber-only toggle, plus town, category, source and timeframe
   (Today, This Weekend, Next 30 Days). Each chip shows how many events it would leave.
+- **En español.** The whole site is also in Spanish at `/es/`. Event details stay
+  as the organizers posted them (in English), and Spanish search words such as
+  `gratis`, `niños` or `música` also find their English matches.
 - **Shareable links.** Every search and filter is saved in the URL, so you can
   send someone exactly what you are looking at.
 - **Calendars and feeds.** An "Add to calendar" (.ics) file for every event, plus
@@ -178,6 +181,8 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 
 Example: `/?when=weekend&town=wheaton,kensington&cat=free`.
 
+The same parameters work on the Spanish page: `/es/?when=weekend&cat=free`.
+
 On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get the stacked single-column layout.
 
 ### Install as an app
@@ -187,6 +192,26 @@ The site is a Progressive Web App:
 - **Phones:** use **Add to Home Screen** (iPhone Safari) or **Install app** (Android Chrome).
 - **Offline:** a service worker keeps the latest events available without a connection.
 - **Shortcuts:** the home-screen icon offers Chamber events, This weekend and Free events.
+- **Spanish:** installing from `/es/` gives a Spanish app (`public/es/manifest.webmanifest`).
+
+### Languages
+
+English is at `/` and Spanish at `/es/`. Every piece of the site's own text is in
+`src/i18n/ui.ts`, one dictionary per language; the "New to Wheaton?" links are
+translated in `src/lib/resources.ts` and dates and times in `src/lib/time.ts`.
+
+- Spanish uses *usted*, as county services do.
+- Event titles and descriptions are not translated. On the Spanish page they are
+  marked `lang="en"`, so screen readers pronounce them correctly and browser
+  translation can still translate them.
+- Search understands common Spanish words (`SPANISH_SEARCH_TERMS` in
+  `src/lib/filters.ts`): `gratis` finds "free", `biblioteca` finds "library".
+- The header links to the other language and keeps the current search and filters.
+  Visitors whose device prefers Spanish see an offer of the Spanish page on the
+  English one; nobody is redirected.
+- To add a language: add it to `src/i18n/lang.ts`, add its dictionary to
+  `src/i18n/ui.ts` (TypeScript lists anything missing), add its text to
+  `src/lib/resources.ts`, and add `src/pages/<code>/index.astro` and a manifest.
 
 ---
 
@@ -312,7 +337,8 @@ See **[docs/adding-a-source.md](docs/adding-a-source.md)**. It covers:
 .github/workflows/    update-events.yml (twice-daily sync), ci.yml
 data/                 events.json, sync-status.json, archive/   ← written by the sync
 docs/                 adding-a-source.md
-public/               manifest.webmanifest, favicon.svg, icons/
+public/               manifest.webmanifest, es/manifest.webmanifest,
+                      favicon.svg, icons/
 scripts/
   fetch-events.ts     the sync entry point
   generate-icons.ts
@@ -321,12 +347,14 @@ scripts/
   sources/            one adapter per source, index.ts registry
     platforms/        reusable parsers for common calendar software
 src/
-  components/         EventExplorer (search & filters), EventCard,
+  components/         HomePage (the page, in any language), EventExplorer
+                      (search & filters), EventCard, EventDetail, WeekView,
                       ChamberSpotlight, NewResidentPanel, SiteFooter
+  i18n/               languages, the English and Spanish dictionaries
   layouts/            BaseLayout.astro
   lib/                shared by pages and tests: event types, filters,
                       time formatting, ics and rss builders, resources
-  pages/              index.astro, 404.astro, events.json, feed.ics,
+  pages/              index.astro, es/index.astro, 404.astro, events.json, feed.ics,
                       chamber.ics, feed.xml, ics/[id].ics, sw.js
   styles/global.css   Tailwind theme
 tests/                vitest tests and fixtures/ (saved sample pages)

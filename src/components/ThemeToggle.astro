@@ -5,6 +5,14 @@ import { Moon, Sun } from 'lucide-react';
  * their device's setting if they haven't chosen (see BaseLayout). Choosing
  * here saves the choice on this device.
  */
+import type { Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
+
+interface Props {
+  lang?: Lang;
+}
+
+const { lang = 'en' } = Astro.props;
 ---
 
 <button
@@ -16,7 +24,7 @@ import { Moon, Sun } from 'lucide-react';
 >
   <span aria-hidden="true" class="theme-icon-moon"><Moon size={16} /></span>
   <span aria-hidden="true" class="theme-icon-sun"><Sun size={16} /></span>
-  <span>Dark mode</span>
+  <span>{UI[lang].theme.darkMode}</span>
   <span aria-hidden="true" class="theme-track">
     <span class="theme-thumb"></span>
   </span>

@@ -2,7 +2,9 @@ import { CalendarPlus, ExternalLink, Link2, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { endKey, formatDayLong, formatWhen, startKey } from '../lib/time';
-import { CategoryTag, ChamberBadge, SaveButton } from './EventCard';
+import { CategoryTag, ChamberBadge, SaveButton, useContentLang } from './EventCard';
+import { HOME_PATH } from '../i18n/lang';
+import { useLang, useT } from '../i18n/react';
 
 interface Props {
   event: ClientEvent;
@@ -20,6 +22,10 @@ function mapUrl(event: ClientEvent): string | null {
 export default function EventDetail({ event, onClose, saved, onToggleSave }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState('');
+  const lang = useLang();
+  const ui = useT();
+  const t = ui.detail;
+  const contentLang = useContentLang();
 
   // Move focus to the new event's title so keyboard and screen-reader users land in the panel.
   useEffect(() => {
@@ -29,16 +35,16 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
 
   const first = startKey(event);
   const last = endKey(event);
-  const day = first === last ? formatDayLong(first) : `${formatDayLong(first)} to ${formatDayLong(last)}`;
-  const time = event.all_day ? (first === last ? 'All day' : null) : formatWhen(event);
+  const day = first === last ? formatDayLong(first, lang) : t.dayRange(formatDayLong(first, lang), formatDayLong(last, lang));
+  const time = event.all_day ? (first === last ? formatWhen(event, lang) : null) : formatWhen(event, lang);
   const map = mapUrl(event);
   const truncated = event.description.endsWith('…');
 
   async function copyLink() {
-    const url = `${window.location.origin}/?event=${encodeURIComponent(event.id)}`;
+    const url = `${window.location.origin}${HOME_PATH[lang]}?event=${encodeURIComponent(event.id)}`;
     try {
       await navigator.clipboard.writeText(url);
-      setCopied('Link copied');
+      setCopied(ui.explorer.linkCopied);
     } catch {
       setCopied(url);
     }
@@ -57,13 +63,14 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
       className={`rounded-2xl border bg-card p-5 shadow-card ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">Event details</p>
+        <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">{t.heading}</p>
         <button
           type="button"
           onClick={onClose}
           className="-mr-2 inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-bold text-ink-soft hover:bg-civic-soft hover:text-ink"
         >
-          <X aria-hidden="true" size={18} /> Close<span className="sr-only"> event details</span>
+          <X aria-hidden="true" size={18} /> {ui.explorer.close}
+          <span className="sr-only">{t.closeSuffix}</span>
         </button>
       </div>
 
@@ -73,13 +80,13 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
         </p>
       )}
 
-      <h2 id="event-detail-title" ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-bold tracking-tight outline-none">
+      <h2 id="event-detail-title" lang={contentLang} ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-bold tracking-tight outline-none">
         {event.title}
       </h2>
 
       <dl className="mt-4 space-y-3 text-sm">
         <div>
-          <dt className="font-bold">When</dt>
+          <dt className="font-bold">{t.when}</dt>
           <dd className="text-ink-soft">
             {day}
             {time && (
@@ -92,17 +99,17 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
         </div>
         {(event.venue_name || event.address) && (
           <div>
-            <dt className="font-bold">Where</dt>
+            <dt className="font-bold">{t.where}</dt>
             <dd className="text-ink-soft">
-              {event.venue_name}
+              <span lang={contentLang}>{event.venue_name}</span>
               {event.venue_name && event.address && <br />}
               {event.address}
               {map && (
                 <>
                   <br />
                   <a href={map} target="_blank" rel="noopener" className="-my-1 inline-flex items-center gap-1 py-1 font-semibold">
-                    <MapPin aria-hidden="true" size={15} /> Map and directions
-                    <span className="sr-only"> (opens in a new tab)</span>
+                    <MapPin aria-hidden="true" size={15} /> {t.map}
+                    <span className="sr-only">{t.newTab}</span>
                   </a>
                 </>
               )}
@@ -113,8 +120,11 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
 
       {event.description && (
         <div className="mt-4 border-t border-line pt-4">
-          <p className="text-[0.95rem] leading-relaxed whitespace-pre-line">{event.description}</p>
-          {truncated && <p className="mt-2 text-sm text-ink-soft">The rest of the description is on the event page.</p>}
+          <p lang={contentLang} className="text-[0.95rem] leading-relaxed whitespace-pre-line">
+            {event.description}
+          </p>
+          {truncated && <p className="mt-2 text-sm text-ink-soft">{t.truncated}</p>}
+          {t.englishNote && <p className="mt-2 text-sm text-ink-soft italic">{t.englishNote}</p>}
         </div>
       )}
 
@@ -126,15 +136,15 @@ export default function EventDetail({ event, onClose, saved, onToggleSave }: Pro
 
       <div className="mt-5 grid gap-2">
         <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>
-          <CalendarPlus aria-hidden="true" size={17} /> Add to calendar
+          <CalendarPlus aria-hidden="true" size={17} /> {t.addToCalendar}
         </a>
-        <SaveButton event={event} saved={saved} onToggle={onToggleSave} label="Save event" className="btn btn-outline" />
+        <SaveButton event={event} saved={saved} onToggle={onToggleSave} label={t.saveEvent} className="btn btn-outline" />
         <a className="btn btn-outline" href={event.source_url} target="_blank" rel="noopener">
-          <ExternalLink aria-hidden="true" size={16} /> Event page on {event.source_name}
-          <span className="sr-only"> (opens in a new tab)</span>
+          <ExternalLink aria-hidden="true" size={16} /> {t.eventPageOn(event.source_name)}
+          <span className="sr-only">{t.newTab}</span>
         </a>
         <button type="button" className="btn btn-outline" onClick={copyLink}>
-          <Link2 aria-hidden="true" size={16} /> Copy link to this event
+          <Link2 aria-hidden="true" size={16} /> {t.copyLink}
         </button>
         <p role="status" className="min-h-5 text-sm font-semibold break-all text-ok">
           {copied}

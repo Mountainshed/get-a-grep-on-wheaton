@@ -2,6 +2,8 @@
 import { CalendarPlus, ExternalLink, Star } from 'lucide-react';
 import type { GrepEvent } from '../lib/event';
 import { dateTile, endKey, formatDayShort, formatWhen, startKey } from '../lib/time';
+import { HOME_PATH, type Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
 
 interface Props {
   events: GrepEvent[];
@@ -9,9 +11,12 @@ interface Props {
   todayKey: string;
   /** "rail": the narrow desktop column beside the events. */
   variant?: 'stacked' | 'rail';
+  lang?: Lang;
 }
 
-const { events, calendarUrl, todayKey, variant = 'stacked' } = Astro.props;
+const { events, calendarUrl, todayKey, variant = 'stacked', lang = 'en' } = Astro.props;
+const t = UI[lang].chamber;
+const contentLang = lang === 'en' ? undefined : 'en';
 const rail = variant === 'rail';
 const headingId = rail ? 'chamber-heading-rail' : 'chamber-heading';
 const featured = events.slice(0, 3);
@@ -20,9 +25,9 @@ const featured = events.slice(0, 3);
 <section aria-labelledby={headingId} class:list={['rounded-xl border-2 border-chamber-strong bg-chamber-bg p-4', !rail && 'sm:p-5']}>
   <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
     <h2 id={headingId} class:list={['font-bold', rail ? 'text-lg' : 'text-xl']}>
-      <Star aria-hidden="true" size={20} strokeWidth={2.25} className="-mt-1 inline text-chamber" /> Chamber Spotlight
+      <Star aria-hidden="true" size={20} strokeWidth={2.25} className="-mt-1 inline text-chamber" /> {t.heading}
     </h2>
-    <p class="text-sm font-semibold text-chamber">Wheaton &amp; Kensington Chamber of Commerce</p>
+    <p class="text-sm font-semibold text-chamber" lang={contentLang}>{t.org}</p>
   </div>
 
   {
@@ -30,9 +35,9 @@ const featured = events.slice(0, 3);
       <ul class:list={['mt-4 grid gap-3', !rail && 'md:grid-cols-3']}>
         {featured.map((event) => {
           const ongoing = startKey(event) < todayKey;
-          const tile = dateTile(ongoing ? endKey(event) : startKey(event));
+          const tile = dateTile(ongoing ? endKey(event) : startKey(event), lang);
           // Ongoing events show their end date: "THRU / 25 / DEC".
-          const tileTop = ongoing ? 'THRU' : tile.month;
+          const tileTop = ongoing ? t.thru : tile.month;
           const tileBottom = ongoing ? tile.month : tile.weekday;
           return (
             <li class="flex gap-3 rounded-lg border border-chamber-strong/60 bg-card p-3">
@@ -45,17 +50,19 @@ const featured = events.slice(0, 3);
                 <span class="text-[0.7rem]">{tileBottom}</span>
               </div>
               <div class="min-w-0">
-                <h3 class="leading-snug font-semibold">
+                <h3 class="leading-snug font-semibold" lang={contentLang}>
                   <a href={event.source_url} target="_blank" rel="noopener" class="text-ink hover:text-civic">
                     {event.title}
                   </a>
                 </h3>
                 <p class="mt-0.5 font-mono text-xs text-ink-soft">
-                  {ongoing ? `Through ${formatDayShort(endKey(event))}` : `${formatDayShort(startKey(event))} · ${formatWhen(event)}`}
+                  {ongoing
+                    ? t.through(formatDayShort(endKey(event), lang))
+                    : `${formatDayShort(startKey(event), lang)} · ${formatWhen(event, lang)}`}
                 </p>
-                {event.venue_name && <p class="text-sm text-ink-soft">{event.venue_name}</p>}
+                {event.venue_name && <p class="text-sm text-ink-soft" lang={contentLang}>{event.venue_name}</p>}
                 <a href={`/ics/${event.id}.ics`} class="-mb-1.5 inline-flex items-center gap-1 py-1.5 text-sm font-semibold">
-                  <CalendarPlus aria-hidden="true" size={15} /> Add to calendar
+                  <CalendarPlus aria-hidden="true" size={15} /> {t.addToCalendar}
                 </a>
               </div>
             </li>
@@ -63,21 +70,21 @@ const featured = events.slice(0, 3);
         })}
       </ul>
     ) : (
-      <p class="mt-3">No upcoming Chamber events are posted right now. Check back soon, or see the Chamber's own calendar.</p>
+      <p class="mt-3">{t.none}</p>
     )
   }
 
   <div class:list={['mt-4 gap-2', rail ? 'grid' : 'flex flex-wrap']}>
     {
       events.length > 0 && (
-        <a href="/?chamber=1#events" class="btn bg-ink text-on-ink hover:bg-civic-dark hover:text-on-civic">
-          Show all Chamber events ({events.length})
+        <a href={`${HOME_PATH[lang]}?chamber=1#events`} class="btn bg-ink text-on-ink hover:bg-civic-dark hover:text-on-civic">
+          {t.showAll(events.length)}
         </a>
       )
     }
     <a href={calendarUrl} target="_blank" rel="noopener" class="btn btn-outline">
-      Chamber calendar <ExternalLink aria-hidden="true" size={15} />
+      {t.calendar} <ExternalLink aria-hidden="true" size={15} />
     </a>
-    <a href="/chamber.ics" class="btn btn-outline">Subscribe to Chamber events</a>
+    <a href="/chamber.ics" class="btn btn-outline">{t.subscribe}</a>
   </div>
 </section>

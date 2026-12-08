@@ -13,7 +13,7 @@ const script = `/* Get a GREP on WHEATON service worker, build ${VERSION} */
 const VERSION = ${JSON.stringify(VERSION)};
 const SHELL_CACHE = 'grep-shell-' + VERSION;
 const RUNTIME_CACHE = 'grep-runtime-' + VERSION;
-const PRECACHE = ['/', '/events.json', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
+const PRECACHE = ['/', '/es/', '/events.json', '/manifest.webmanifest', '/es/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -59,7 +59,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, '/'));
+    // Offline fallback: the home page in the language being browsed.
+    event.respondWith(networkFirst(request, url.pathname.startsWith('/es/') || url.pathname === '/es' ? '/es/' : '/'));
   } else if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/icons/')) {
     event.respondWith(cacheFirst(request));
   } else {

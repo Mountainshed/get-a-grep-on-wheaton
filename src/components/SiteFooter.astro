@@ -2,13 +2,17 @@
 import { Star } from 'lucide-react';
 import type { SyncStatus } from '../lib/event';
 import { formatTimestamp } from '../lib/time';
+import type { Lang } from '../i18n/lang';
+import { UI } from '../i18n/ui';
 
 interface Props {
   status: SyncStatus;
   siteUrl: string;
+  lang?: Lang;
 }
 
-const { status, siteUrl } = Astro.props;
+const { status, siteUrl, lang = 'en' } = Astro.props;
+const t = UI[lang].footer;
 const host = new URL(siteUrl).host;
 const webcal = (path: string) => `webcal://${host}${path}`;
 const googleAdd = (path: string) =>
@@ -18,25 +22,23 @@ const googleAdd = (path: string) =>
 <footer class="mt-14 border-t-4 border-ink bg-card">
   <div class="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-2 lg:max-w-[90rem] lg:px-8">
     <section aria-labelledby="subscribe-heading" id="subscribe">
-      <h2 id="subscribe-heading" class="text-lg font-bold">Subscribe</h2>
-      <p class="mt-1 text-sm text-ink-soft">
-        Calendar feeds update themselves twice a day. Add them once and new events appear on their own.
-      </p>
+      <h2 id="subscribe-heading" class="text-lg font-bold">{t.subscribe}</h2>
+      <p class="mt-1 text-sm text-ink-soft">{t.feedsIntro}</p>
       <ul class="mt-4 space-y-4">
         <li>
-          <p class="font-bold">All events</p>
+          <p class="font-bold">{t.allEvents}</p>
           <p class="mt-1 flex flex-wrap gap-2 text-sm">
             <a class="btn btn-outline" href={webcal('/feed.ics')}>Apple / Outlook</a>
             <a class="btn btn-outline" href={googleAdd('/feed.ics')} target="_blank" rel="noopener">Google Calendar</a>
-            <a class="btn btn-outline" href="/feed.ics">.ics file</a>
+            <a class="btn btn-outline" href="/feed.ics">{t.icsFile}</a>
           </p>
         </li>
         <li>
-          <p class="flex items-center gap-1.5 font-bold"><Star aria-hidden="true" size={16} className="text-chamber" /> Chamber of Commerce events only</p>
+          <p class="flex items-center gap-1.5 font-bold"><Star aria-hidden="true" size={16} className="text-chamber" /> {t.chamberOnly}</p>
           <p class="mt-1 flex flex-wrap gap-2 text-sm">
             <a class="btn btn-outline" href={webcal('/chamber.ics')}>Apple / Outlook</a>
             <a class="btn btn-outline" href={googleAdd('/chamber.ics')} target="_blank" rel="noopener">Google Calendar</a>
-            <a class="btn btn-outline" href="/chamber.ics">.ics file</a>
+            <a class="btn btn-outline" href="/chamber.ics">{t.icsFile}</a>
           </p>
         </li>
         <li>
@@ -49,10 +51,9 @@ const googleAdd = (path: string) =>
     </section>
 
     <section aria-labelledby="sources-heading">
-      <h2 id="sources-heading" class="text-lg font-bold">Sources</h2>
+      <h2 id="sources-heading" class="text-lg font-bold">{t.sources}</h2>
       <p class="mt-1 text-sm text-ink-soft">
-        Last synced <strong class="text-ink">{formatTimestamp(status.last_synced_at)}</strong> (Eastern). Events come
-        from these public calendars; always confirm details with the organizer.
+        {t.syncedBefore} <strong class="text-ink">{formatTimestamp(status.last_synced_at, lang)}</strong> {t.syncedAfter}
       </p>
       <ul class="mt-4 space-y-2 text-sm">
         {
@@ -70,14 +71,14 @@ const googleAdd = (path: string) =>
                 </a>
                 <span class="text-ink-soft">
                   {' '}
-                  · {s.event_count} {s.event_count === 1 ? 'event' : 'events'}
+                  · {t.eventCount(s.event_count)}
                   {!s.ok && s.enabled && (
                     <span class="text-warn">
                       {' '}
-                      · couldn't update; showing events from {formatTimestamp(s.last_success_at)}
+                      · {t.stale(formatTimestamp(s.last_success_at, lang))}
                     </span>
                   )}
-                  {!s.enabled && <span> · paused</span>}
+                  {!s.enabled && <span> · {t.paused}</span>}
                 </span>
               </span>
             </li>
@@ -85,7 +86,7 @@ const googleAdd = (path: string) =>
         }
       </ul>
       <p class="mt-6 text-xs text-ink-soft">
-        Get a GREP on WHEATON is an independent community project, not affiliated with the organizations above.
+        {t.independent}
       </p>
     </section>
   </div>

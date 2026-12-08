@@ -160,10 +160,104 @@ export type SearchableEvent = Pick<
   | 'all_day'
 >;
 
+/**
+ * Almost every event is posted in English. So that a search in Spanish still
+ * finds things, common Spanish words also match their English equivalents
+ * ("gratis" finds "free"). Keys are folded (lowercase, no accents). The word
+ * itself always matches too, so Spanish-language listings are found as well.
+ */
+export const SPANISH_SEARCH_TERMS: Record<string, string[]> = {
+  musica: ['music', 'concert', 'jazz', 'band', 'choir'],
+  concierto: ['concert', 'music'],
+  conciertos: ['concert', 'music'],
+  nino: ['kids', 'child', 'family', 'toddler', 'storytime'],
+  ninos: ['kids', 'child', 'family', 'toddler', 'storytime'],
+  nina: ['kids', 'child', 'girl'],
+  ninas: ['kids', 'child', 'girl'],
+  infantil: ['kids', 'child', 'toddler'],
+  bebe: ['baby', 'toddler', 'infant'],
+  bebes: ['baby', 'toddler', 'infant'],
+  gratis: ['free'],
+  gratuito: ['free'],
+  gratuita: ['free'],
+  biblioteca: ['library'],
+  bibliotecas: ['library'],
+  cuento: ['storytime', 'story'],
+  cuentos: ['storytime', 'story'],
+  libro: ['book'],
+  libros: ['book'],
+  lectura: ['reading', 'read'],
+  parque: ['park'],
+  parques: ['park'],
+  arte: ['arts', 'artist', 'gallery', 'exhibit', 'museum', 'painting'],
+  artes: ['arts', 'artist', 'gallery', 'exhibit'],
+  baile: ['dance'],
+  bailar: ['dance'],
+  danza: ['dance'],
+  comida: ['food', 'dinner', 'lunch', 'breakfast', 'tasting'],
+  mercado: ['market'],
+  feria: ['fair', 'festival', 'expo'],
+  fiesta: ['festival', 'party', 'celebration'],
+  festival: ['festival', 'fest'],
+  teatro: ['theater', 'theatre', 'play', 'musical'],
+  pelicula: ['movie', 'film', 'cinema'],
+  peliculas: ['movie', 'film', 'cinema'],
+  cine: ['movie', 'film', 'cinema'],
+  deporte: ['sport', 'game', 'soccer', 'basketball'],
+  deportes: ['sport', 'game', 'soccer', 'basketball'],
+  futbol: ['soccer'],
+  familia: ['family'],
+  familias: ['family'],
+  adolescente: ['teen'],
+  adolescentes: ['teen'],
+  joven: ['teen', 'youth'],
+  jovenes: ['teen', 'youth'],
+  adulto: ['adult'],
+  adultos: ['adult'],
+  mayores: ['senior', 'older adult'],
+  clase: ['class', 'workshop', 'lesson'],
+  clases: ['class', 'workshop', 'lesson'],
+  taller: ['workshop'],
+  talleres: ['workshop'],
+  ingles: ['english', 'esl'],
+  espanol: ['spanish', 'bilingual', 'latino', 'hispanic'],
+  voluntario: ['volunteer'],
+  voluntarios: ['volunteer'],
+  empleo: ['job', 'career', 'employment', 'hiring'],
+  trabajo: ['job', 'career', 'employment', 'hiring'],
+  salud: ['health', 'wellness', 'clinic'],
+  navidad: ['christmas', 'holiday'],
+  luces: ['lights'],
+  patinaje: ['skating', 'skate'],
+  patinar: ['skating', 'skate'],
+  naturaleza: ['nature'],
+  jardin: ['garden'],
+  jardines: ['garden'],
+  negocios: ['business', 'networking'],
+  reunion: ['meeting'],
+  noche: ['night', 'evening'],
+  computadora: ['computer'],
+  tecnologia: ['technology', 'tech'],
+  ciudadania: ['citizenship'],
+  impuestos: ['tax'],
+};
+
+/** A search term plus the English words it also stands for. */
+export function termAlternatives(term: string): string[] {
+  const extra = SPANISH_SEARCH_TERMS[term];
+  return extra ? [term, ...extra] : [term];
+}
+
+/** Every word worth highlighting for a search, Spanish equivalents included. */
+export function highlightTerms(tokens: QueryTokens): string[] {
+  return tokens.include.flatMap(termAlternatives);
+}
+
 export function matchesQuery(event: SearchableEvent, tokens: QueryTokens): boolean {
   if (!tokens.include.length && !tokens.exclude.length) return true;
   const text = haystackOf(event);
-  return tokens.include.every((t) => text.includes(t)) && !tokens.exclude.some((t) => text.includes(t));
+  const found = (term: string) => termAlternatives(term).some((t) => text.includes(t));
+  return tokens.include.every(found) && !tokens.exclude.some(found);
 }
 
 /** Inclusive YYYY-MM-DD range for a timeframe, or null for "anytime". */

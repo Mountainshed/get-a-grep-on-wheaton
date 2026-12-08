@@ -1,0 +1,24 @@
+{
+  "id": "/es/",
+  "name": "Get a GREP on WHEATON (español)",
+  "short_name": "GREP Wheaton",
+  "description": "Todos los eventos locales de Wheaton, Kensington, Silver Spring, Glenmont y Aspen Hill en una sola búsqueda.",
+  "start_url": "/es/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf8",
+  "theme_color": "#c41230",
+  "lang": "es-US",
+  "dir": "ltr",
+  "categories": ["events", "news", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Eventos de la Cámara", "url": "/es/?chamber=1#events" },
+    { "name": "Este fin de semana", "url": "/es/?when=weekend#events" },
+    { "name": "Eventos gratis", "url": "/es/?cat=free#events" }
+  ]
+}

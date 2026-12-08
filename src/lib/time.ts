@@ -5,6 +5,7 @@
  * ("2026-12-07T13:30:00-05:00"), so an event's local date and clock time can
  * be read straight from the string. Only "now" needs converting.
  */
+import { LOCALES, type Lang } from '../i18n/lang';
 import { TIMEZONE, type GrepEvent } from './event';
 
 const nowPartsFormat = new Intl.DateTimeFormat('en-US', {
@@ -75,64 +76,95 @@ function keyToUtcDate(key: string): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-/** "Sat, Dec 12" */
-export function formatDayShort(key: string): string {
-  return dayLabelFormat.format(keyToUtcDate(key));
+/**
+ * One date part ("sáb", "dic", "diciembre") in a language. Spanish short
+ * forms come with or without a period depending on the browser; drop it.
+ */
+function part(date: Date, lang: Lang, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleString(LOCALES[lang], { timeZone: 'UTC', ...options }).replace(/\./g, '');
 }
 
-/** "Saturday, December 12" */
-export function formatDayLong(key: string): string {
-  return longDayFormat.format(keyToUtcDate(key));
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// Spanish keeps "p. m." together with a no-break space, and the time with it, so it never splits across lines.
+const NBSP = '\u00a0';
+const MERIDIEM: Record<Lang, [am: string, pm: string]> = { en: ['AM', 'PM'], es: [`a.${NBSP}m.`, `p.${NBSP}m.`] };
+const MERIDIEM_GAP: Record<Lang, string> = { en: ' ', es: NBSP };
+
+/** "Sat, Dec 12" / "sáb, 12 dic" */
+export function formatDayShort(key: string, lang: Lang = 'en'): string {
+  const date = keyToUtcDate(key);
+  if (lang === 'en') return dayLabelFormat.format(date);
+  return `${part(date, lang, { weekday: 'short' })}, ${date.getUTCDate()} ${part(date, lang, { month: 'short' })}`;
 }
 
-/** Parts for a calendar-style date tile. */
-export function dateTile(key: string): { month: string; day: string; weekday: string } {
+/** "Saturday, December 12" / "Sábado, 12 de diciembre" */
+export function formatDayLong(key: string, lang: Lang = 'en'): string {
+  const date = keyToUtcDate(key);
+  if (lang === 'en') return longDayFormat.format(date);
+  return capitalize(`${part(date, lang, { weekday: 'long' })}, ${date.getUTCDate()} de ${part(date, lang, { month: 'long' })}`);
+}
+
+/** Parts for a calendar-style date tile: "SAT / 12 / DEC", "SÁB / 12 / DIC". */
+export function dateTile(key: string, lang: Lang = 'en'): { month: string; day: string; weekday: string } {
   const date = keyToUtcDate(key);
   return {
-    month: date.toLocaleString('en-US', { timeZone: 'UTC', month: 'short' }).toUpperCase(),
+    // Three letters fit the tile in every language ("sept" becomes SEP).
+    month: part(date, lang, { month: 'short' }).slice(0, 3).toUpperCase(),
     day: String(date.getUTCDate()),
-    weekday: date.toLocaleString('en-US', { timeZone: 'UTC', weekday: 'short' }).toUpperCase(),
+    weekday: part(date, lang, { weekday: 'short' }).toUpperCase(),
   };
 }
 
-/** "1:30 PM" from an ISO string's local clock time. */
-export function formatClock(iso: string, withMeridiem = true): string {
+/** "1:30 PM" / "1:30 p. m." from an ISO string's local clock time. */
+export function formatClock(iso: string, withMeridiem = true, lang: Lang = 'en'): string {
   const hour = Number(iso.slice(11, 13));
   const minute = iso.slice(14, 16);
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  const clock = minute === '00' ? `${h12}` : `${h12}:${minute}`;
-  return withMeridiem ? `${clock} ${hour < 12 ? 'AM' : 'PM'}` : clock;
+  // Spanish writes the minutes even on the hour: "6:00 p. m.".
+  const clock = minute === '00' && lang === 'en' ? `${h12}` : `${h12}:${minute}`;
+  return withMeridiem ? `${clock}${MERIDIEM_GAP[lang]}${MERIDIEM[lang][hour < 12 ? 0 : 1]}` : clock;
 }
+
+const ALL_DAY: Record<Lang, string> = { en: 'All day', es: 'Todo el día' };
 
 /**
  * Human time for a card: "1:30 – 2 PM", "10 PM – 12 AM", "All day",
- * "Through Dec 25", or "6 PM".
+ * "Dec 12 – Dec 19", or "6 PM" (and the Spanish equivalents).
  */
-export function formatWhen(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>): string {
+export function formatWhen(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>, lang: Lang = 'en'): string {
   const multiDay = endKey(event) !== startKey(event);
   if (event.all_day) {
-    return multiDay ? `${formatDayShort(startKey(event))} – ${formatDayShort(endKey(event))}` : 'All day';
+    return multiDay ? `${formatDayShort(startKey(event), lang)} – ${formatDayShort(endKey(event), lang)}` : ALL_DAY[lang];
   }
-  const start = formatClock(event.start_date);
+  const start = formatClock(event.start_date, true, lang);
   if (!event.end_date) return start;
-  if (multiDay) return `${start} – ${formatDayShort(endKey(event))}, ${formatClock(event.end_date)}`;
+  const end = formatClock(event.end_date, true, lang);
+  if (multiDay) return `${start} – ${formatDayShort(endKey(event), lang)}, ${end}`;
   const sameMeridiem = Number(event.start_date.slice(11, 13)) < 12 === Number(event.end_date.slice(11, 13)) < 12;
-  return sameMeridiem
-    ? `${formatClock(event.start_date, false)} – ${formatClock(event.end_date)}`
-    : `${start} – ${formatClock(event.end_date)}`;
+  return sameMeridiem ? `${formatClock(event.start_date, false, lang)} – ${end}` : `${start} – ${end}`;
 }
 
-/** "Dec 7, 2026 at 4:02 PM" for an ISO timestamp (any offset). */
-export function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return 'never';
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: TIMEZONE,
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-    .format(new Date(iso))
-    .replace(/,(?= \d+:)/, ' at');
+const NEVER: Record<Lang, string> = { en: 'never', es: 'nunca' };
+
+/** "Dec 7, 2026 at 4:02 PM" / "7 dic 2026, 4:02 p. m." for an ISO timestamp (any offset). */
+export function formatTimestamp(iso: string | null | undefined, lang: Lang = 'en'): string {
+  if (!iso) return NEVER[lang];
+  const date = new Date(iso);
+  if (lang === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: TIMEZONE,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+      .format(date)
+      .replace(/,(?= \d+:)/, ' at');
+  }
+  const p = Object.fromEntries(nowPartsFormat.formatToParts(date).map((x) => [x.type, x.value]));
+  const local = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  const month = part(keyToUtcDate(local.slice(0, 10)), lang, { month: 'short' });
+  return `${Number(p.day)} ${month} ${p.year}, ${formatClock(local, true, lang)}`;
 }

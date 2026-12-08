@@ -44,10 +44,15 @@ export function toggleSaved(ids: string[], id: string): string[] {
 }
 
 /** One .ics file holding every saved event, for "Add all to calendar". */
-export function savedCalendar(events: ClientEvent[], siteUrl: string, now = new Date()): string {
+export function savedCalendar(
+  events: ClientEvent[],
+  siteUrl: string,
+  now = new Date(),
+  calendarName = 'My saved Wheaton-area events',
+): string {
   const stamp = now.toISOString();
   return buildCalendar(
     events.map((e) => ({ ...e, timezone: TIMEZONE, last_seen_at: stamp })),
-    { siteUrl, calendarName: 'My saved Wheaton-area events' },
+    { siteUrl, calendarName },
   );
 }

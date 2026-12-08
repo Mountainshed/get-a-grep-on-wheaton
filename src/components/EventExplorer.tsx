@@ -6,9 +6,9 @@ import {
   DEFAULT_FILTERS,
   QUICK_PICKS,
   TIMEFRAMES,
-  TIMEFRAME_LABELS,
   TOWN_OPTIONS,
   filterEvents,
+  highlightTerms,
   isDefault,
   isPickActive,
   parseFilters,
@@ -23,6 +23,9 @@ import { DEFAULT_VIEW, parseView, withView, type ViewMode, type ViewState } from
 import EventCard from './EventCard';
 import EventDetail from './EventDetail';
 import WeekView from './WeekView';
+import type { Lang } from '../i18n/lang';
+import { LangProvider } from '../i18n/react';
+import { UI, townLabel } from '../i18n/ui';
 
 const PAGE_SIZE = 40;
 
@@ -43,6 +46,8 @@ interface Props {
   renderedAt: string;
   /** Desktop right-hand column (Chamber spotlight, new-resident links), rendered by Astro. */
   rail?: ReactNode;
+  /** Language of the page's own text (event details stay as posted). */
+  lang?: Lang;
 }
 
 const DESKTOP_QUERY = '(min-width: 64rem)';
@@ -70,7 +75,8 @@ interface Group {
   events: ClientEvent[];
 }
 
-function groupByDay(events: ClientEvent[], todayKey: string): Group[] {
+function groupByDay(events: ClientEvent[], todayKey: string, lang: Lang): Group[] {
+  const t = UI[lang].explorer;
   const groups = new Map<string, Group>();
   const ongoing: ClientEvent[] = [];
   for (const event of events) {
@@ -81,20 +87,22 @@ function groupByDay(events: ClientEvent[], todayKey: string): Group[] {
     }
     let group = groups.get(key);
     if (!group) {
-      const prefix = key === todayKey ? 'Today · ' : key === addDays(todayKey, 1) ? 'Tomorrow · ' : '';
-      group = { key, label: `${prefix}${formatDayLong(key)}`, ongoing: false, events: [] };
+      const prefix = key === todayKey ? `${t.today} · ` : key === addDays(todayKey, 1) ? `${t.tomorrow} · ` : '';
+      group = { key, label: `${prefix}${formatDayLong(key, lang)}`, ongoing: false, events: [] };
       groups.set(key, group);
     }
     group.events.push(event);
   }
   const result = [...groups.values()];
   if (ongoing.length) {
-    result.push({ key: 'ongoing', label: 'Ongoing: started earlier, still running', ongoing: true, events: ongoing });
+    result.push({ key: 'ongoing', label: t.ongoing, ongoing: true, events: ongoing });
   }
   return result;
 }
 
-export default function EventExplorer({ initialEvents, total, dataUrl, sources, renderedAt, rail }: Props) {
+export default function EventExplorer({ initialEvents, total, dataUrl, sources, renderedAt, rail, lang = 'en' }: Props) {
+  const ui = UI[lang];
+  const t = ui.explorer;
   const [events, setEvents] = useState<ClientEvent[]>(initialEvents);
   const [loaded, setLoaded] = useState(initialEvents.length >= total);
   const [loadError, setLoadError] = useState(false);
@@ -209,23 +217,23 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
   const toggleSave = useCallback(
     (id: string) => {
-      const title = events.find((e) => e.id === id)?.title ?? 'Event';
+      const title = events.find((e) => e.id === id)?.title ?? '';
       setSavedIds((prev) => {
         const next = toggleSaved(prev, id);
         storeSaved(next);
-        setAnnouncement(next.includes(id) ? `Saved “${title}”.` : `Removed “${title}” from saved events.`);
+        setAnnouncement(next.includes(id) ? t.saved.announceSaved(title) : t.saved.announceRemoved(title));
         return next;
       });
     },
-    [events],
+    [events, t],
   );
 
   function downloadSaved() {
-    const ics = savedCalendar(savedResults, window.location.origin);
+    const ics = savedCalendar(savedResults, window.location.origin, new Date(), t.saved.calendarName);
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'saved-wheaton-events.ics';
+    a.download = t.saved.fileName;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -253,8 +261,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const weekMode = view.view === 'week';
   const savedMode = view.view === 'saved';
   const setMode = (mode: ViewMode) => setView((v) => ({ ...v, view: mode, day: mode === 'week' ? (v.day ?? todayKey) : v.day }));
-  const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey), [results, visible, todayKey]);
-  const terms = useMemo(() => tokenize(filters.q).include, [filters.q]);
+  const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey, lang), [results, visible, todayKey, lang]);
+  const terms = useMemo(() => highlightTerms(tokenize(filters.q)), [filters.q]);
 
   // Facet counts: how many results each option would give, holding the other filters fixed.
   const counts = useMemo(() => {
@@ -273,13 +281,13 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     const url = window.location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Wheaton-area events', url });
+        await navigator.share({ title: t.shareTitle, url });
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShareMessage('Link copied');
+      setShareMessage(t.linkCopied);
     } catch {
-      setShareMessage('Copy the address bar to share');
+      setShareMessage(t.copyAddressBar);
     }
     window.setTimeout(() => setShareMessage(''), 2500);
   }
@@ -301,7 +309,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     <div className="explorer-search sticky top-0 z-20 -mx-4 bg-paper/95 px-4 pt-3 pb-2 backdrop-blur lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
       <form role="search" onSubmit={(e) => e.preventDefault()}>
         <label htmlFor="grep" className="sr-only lg:not-sr-only lg:mb-1.5 lg:block lg:text-sm lg:font-semibold">
-          Search events
+          {t.searchLabel}
         </label>
         <div className="flex items-center rounded-xl border border-line-strong bg-card shadow-card focus-within:border-civic focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-civic/40">
           <Search aria-hidden="true" size={19} className="ml-3.5 shrink-0 text-ink-soft" />
@@ -313,7 +321,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            placeholder="Search: storytime, jazz, Wheaton plaza…"
+            placeholder={t.placeholder}
             value={filters.q}
             onChange={(e) => update({ q: e.target.value })}
             onKeyDown={(e) => {
@@ -331,23 +339,23 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               className="mr-1.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-civic-soft hover:text-ink"
             >
               <X aria-hidden="true" size={18} />
-              <span className="sr-only">Clear search</span>
+              <span className="sr-only">{t.clearSearch}</span>
             </button>
           )}
         </div>
         <p className="mt-1.5 hidden text-xs text-ink-soft lg:block">
-          <SearchTip />
+          <SearchTip lang={lang} />
         </p>
       </form>
 
       {/* Quick picks. Phones also get the Filters button (the full list opens in a panel) and the Chamber toggle. */}
-      <div role="group" aria-label="Quick picks" className={`scroll-row mt-2.5 ${savedMode ? 'hidden' : ''}`}>
+      <div role="group" aria-label={t.quickPicks} className={`scroll-row mt-2.5 ${savedMode ? 'hidden' : ''}`}>
         <button type="button" className="chip lg:hidden" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
-          <SlidersHorizontal aria-hidden="true" size={15} /> Filters
+          <SlidersHorizontal aria-hidden="true" size={15} /> {t.filters}
           {activeFilterCount > 0 && (
             <span className="rounded-full bg-civic px-1.5 text-xs font-semibold text-on-civic">
               {activeFilterCount}
-              <span className="sr-only"> active</span>
+              <span className="sr-only">{t.activeSuffix}</span>
             </span>
           )}
         </button>
@@ -357,7 +365,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
           aria-pressed={filters.chamber}
           onClick={() => update({ chamber: !filters.chamber })}
         >
-          <Star aria-hidden="true" size={15} /> Chamber
+          <Star aria-hidden="true" size={15} /> {t.chamberChip}
         </button>
         {QUICK_PICKS.filter((pick) => !(weekMode && pick.patch.when)).map((pick) => (
           <button
@@ -367,7 +375,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             aria-pressed={isPickActive(filters, pick)}
             onClick={() => setFilters((f) => togglePick(f, pick))}
           >
-            {pick.label}
+            {ui.quickPicks[pick.id] ?? pick.label}
           </button>
         ))}
       </div>
@@ -388,37 +396,39 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
           }`}
         >
           <span className="inline-flex items-center gap-1.5">
-            <Star aria-hidden="true" size={16} /> Chamber<span className="lg:hidden"> of Commerce</span> events
+            <Star aria-hidden="true" size={16} />
+            <span className="lg:hidden">{t.chamberEventsFull}</span>
+            <span className="hidden lg:inline">{t.chamberEventsShort}</span>
           </span>
           <span className="chip-count">{counts.chamber}</span>
         </button>
       </div>
 
       {!weekMode && (
-        <FilterRow label="When">
-          {TIMEFRAMES.map((t) => (
-            <button key={t} type="button" className="chip" aria-pressed={filters.when === t} onClick={() => update({ when: t })}>
-              {TIMEFRAME_LABELS[t]}
+        <FilterRow label={t.rows.when}>
+          {TIMEFRAMES.map((tf) => (
+            <button key={tf} type="button" className="chip" aria-pressed={filters.when === tf} onClick={() => update({ when: tf })}>
+              {ui.timeframes[tf]}
             </button>
           ))}
         </FilterRow>
       )}
 
-      <FilterRow label="Town">
-        {TOWN_OPTIONS.filter((t) => !hiddenTowns.includes(t)).map((t) => (
+      <FilterRow label={t.rows.town}>
+        {TOWN_OPTIONS.filter((town) => !hiddenTowns.includes(town)).map((town) => (
           <button
-            key={t}
+            key={town}
             type="button"
             className="chip"
-            aria-pressed={filters.towns.includes(t)}
-            onClick={() => update({ towns: toggle(filters.towns, t) })}
+            aria-pressed={filters.towns.includes(town)}
+            onClick={() => update({ towns: toggle(filters.towns, town) })}
           >
-            {t} <span className="chip-count">{counts.towns[t]}</span>
+            {townLabel(town, lang)} <span className="chip-count">{counts.towns[town]}</span>
           </button>
         ))}
       </FilterRow>
 
-      <FilterRow label="Category">
+      <FilterRow label={t.rows.category}>
         {CATEGORIES.map((c) => (
           <button
             key={c}
@@ -427,12 +437,12 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             aria-pressed={filters.categories.includes(c)}
             onClick={() => update({ categories: toggle(filters.categories, c) })}
           >
-            {c} <span className="chip-count">{counts.categories[c]}</span>
+            {ui.categories[c]} <span className="chip-count">{counts.categories[c]}</span>
           </button>
         ))}
       </FilterRow>
 
-      <FilterRow label="Source">
+      <FilterRow label={t.rows.source}>
         {sources.map((s) => (
           <button
             key={s.id}
@@ -450,16 +460,16 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
   // Desktop: the sticky left sidebar.
   const sidebar = (
-    <div className="explorer-side hidden space-y-5 lg:block" aria-label="Filters" role="group">
+    <div className="explorer-side hidden space-y-5 lg:block" aria-label={t.filters} role="group">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wider text-ink-soft uppercase">Filters</h2>
+        <h2 className="text-xs font-semibold tracking-wider text-ink-soft uppercase">{t.filters}</h2>
         {!isDefault(filters) && (
           <button
             type="button"
             className="-my-1 py-1 text-sm font-semibold text-civic underline underline-offset-2"
             onClick={() => setFilters(DEFAULT_FILTERS)}
           >
-            Clear all
+            {t.clearAll}
           </button>
         )}
       </div>
@@ -482,20 +492,20 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         <div className="flex max-h-[88dvh] flex-col">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 id="filters-sheet-title" className="text-lg font-bold">
-              Filters
+              {t.filters}
             </h2>
             <button
               type="button"
               onClick={() => setSheetOpen(false)}
               className="-mr-2 inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-ink-soft hover:bg-civic-soft hover:text-ink"
             >
-              <X aria-hidden="true" size={18} /> Close
+              <X aria-hidden="true" size={18} /> {t.close}
             </button>
           </div>
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
             {filterControls}
             <p className="border-t border-line pt-4 text-sm text-ink-soft">
-              <SearchTip />
+              <SearchTip lang={lang} />
             </p>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-line bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -505,10 +515,10 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, q: f.q }))}
               disabled={activeFilterCount === 0 && filters.when === 'all'}
             >
-              Clear filters
+              {t.clearFilters}
             </button>
             <button type="button" className="btn btn-primary flex-1" onClick={() => setSheetOpen(false)}>
-              Show {shownCountFor} {shownCountFor === 1 ? 'event' : 'events'}
+              {t.showN(shownCountFor)}
             </button>
           </div>
         </div>
@@ -548,11 +558,11 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const listView =
     results.length === 0 ? (
       <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
-        <p className="font-bold">No events match.</p>
-        <p className="mt-1 text-ink-soft">Try removing a filter or searching for something broader.</p>
+        <p className="font-bold">{t.noMatchTitle}</p>
+        <p className="mt-1 text-ink-soft">{t.noMatchBody}</p>
         {!isDefault(filters) && (
           <button type="button" className="btn btn-primary mt-4" onClick={() => setFilters(DEFAULT_FILTERS)}>
-            Clear all filters
+            {t.clearAllFilters}
           </button>
         )}
       </div>
@@ -562,33 +572,31 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         {results.length > visible && (
           <div className="mt-6 text-center">
             <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-              Show {Math.min(PAGE_SIZE, results.length - visible)} more ({results.length - visible} left)
+              {t.showMore(Math.min(PAGE_SIZE, results.length - visible), results.length - visible)}
             </button>
           </div>
         )}
       </>
     );
 
-  const savedGroups = useMemo(() => groupByDay(savedResults, todayKey), [savedResults, todayKey]);
+  const savedGroups = useMemo(() => groupByDay(savedResults, todayKey, lang), [savedResults, todayKey, lang]);
   const savedView = (
     <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-civic-soft px-4 py-3 text-sm">
-        <p>
-          Your saved events are kept on this device only. Search and filters don't apply here.
-        </p>
+        <p>{t.saved.note}</p>
         {savedResults.length > 0 && (
           <button type="button" className="btn btn-sm btn-primary" onClick={downloadSaved}>
-            <CalendarPlus aria-hidden="true" size={16} /> Add all to calendar
+            <CalendarPlus aria-hidden="true" size={16} /> {t.saved.addAll}
           </button>
         )}
       </div>
       {savedResults.length === 0 ? (
         <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
           <Heart aria-hidden="true" size={28} className="mx-auto text-civic" />
-          <p className="mt-2 font-bold">Nothing saved yet</p>
-          <p className="mt-1 text-ink-soft">Tap Save on any event to keep it here. Events drop off once they're over.</p>
+          <p className="mt-2 font-bold">{t.saved.emptyTitle}</p>
+          <p className="mt-1 text-ink-soft">{t.saved.emptyBody}</p>
           <button type="button" className="btn btn-outline mt-4" onClick={() => setMode('list')}>
-            Browse events
+            {t.saved.browse}
           </button>
         </div>
       ) : (
@@ -624,17 +632,17 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   // Phones and tablets: app-style tab bar along the bottom of the screen.
   const tabBar = (
     <nav
-      aria-label="Sections"
+      aria-label={t.tabs.label}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {(
           [
-            ['list', 'Events', List],
-            ['week', 'Week', CalendarDays],
-            ['saved', 'Saved', Heart],
-            ['chamber', 'Chamber', Star],
-            ['new', 'New here', Compass],
+            ['list', t.tabs.list, List],
+            ['week', t.tabs.week, CalendarDays],
+            ['saved', t.tabs.saved, Heart],
+            ['chamber', t.tabs.chamber, Star],
+            ['new', t.tabs.new, Compass],
           ] as const
         ).map(([target, label, Icon]) => {
           const current = target === view.view;
@@ -653,7 +661,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 {target === 'saved' && savedResults.length > 0 && (
                   <span className="absolute top-1.5 left-1/2 ml-2">
                     {savedBadge}
-                    <span className="sr-only"> events</span>
+                    <span className="sr-only">{t.tabBadge}</span>
                   </span>
                 )}
               </button>
@@ -665,9 +673,10 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   );
 
   return (
+    <LangProvider value={lang}>
     <section id="events" aria-labelledby="events-heading" className="explorer scroll-mt-4">
       <h2 id="events-heading" className="sr-only">
-        Events
+        {t.heading}
       </h2>
 
       {searchBar}
@@ -686,11 +695,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 lg:border-t lg:pt-3">
           <p aria-live="polite" className="text-sm text-ink-soft">
             <strong className="text-base font-bold text-ink">{shownCountFor}</strong>{' '}
-            {savedMode ? 'saved ' : ''}
-            {shownCountFor === 1 ? 'event' : 'events'}
-            {!savedMode && !isDefault(filters) && ' match'}
-            {!loaded && !loadError && <span> · loading all events…</span>}
-            {loadError && <span className="text-warn"> · showing the first {events.length} only (offline?)</span>}
+            {t.count(shownCountFor, savedMode ? 'saved' : isDefault(filters) ? 'all' : 'match')}
+            {!loaded && !loadError && <span>{t.loading}</span>}
+            {loadError && <span className="text-warn">{t.offline(events.length)}</span>}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {shareMessage && (
@@ -698,24 +705,24 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 {shareMessage}
               </span>
             )}
-            <div role="group" aria-label="Show events as" className="segmented hidden lg:inline-flex">
+            <div role="group" aria-label={t.showAs} className="segmented hidden lg:inline-flex">
               <button type="button" aria-pressed={view.view === 'list'} onClick={() => setMode('list')}>
                 <List aria-hidden="true" size={16} className="mr-1 inline" />
-                List
+                {t.views.list}
               </button>
               <button type="button" aria-pressed={weekMode} onClick={() => setMode('week')}>
                 <CalendarDays aria-hidden="true" size={16} className="mr-1 inline" />
-                Week
+                {t.views.week}
               </button>
               <button type="button" aria-pressed={savedMode} onClick={() => setMode('saved')} className="inline-flex items-center gap-1.5">
                 <Heart aria-hidden="true" size={16} className="inline" />
-                Saved
+                {t.views.saved}
                 {savedBadge}
               </button>
             </div>
             {!savedMode && (
               <button type="button" className="btn btn-sm btn-outline" onClick={share}>
-                <Share2 aria-hidden="true" size={15} /> Share
+                <Share2 aria-hidden="true" size={15} /> {t.share}
               </button>
             )}
           </div>
@@ -751,15 +758,17 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
       {tabBar}
     </section>
+    </LangProvider>
   );
 }
 
-function SearchTip() {
+function SearchTip({ lang }: { lang: Lang }) {
+  const [before, after] = UI[lang].explorer.tip;
   return (
     <>
-      Tip: every word you type must match. Put a phrase in quotes (&quot;town plaza&quot;) or add a minus sign to leave a
-      word out (-virtual). Press <kbd className="rounded border border-line-strong bg-card px-1 font-mono">/</kbd> to jump
-      to search.
+      {before}
+      <kbd className="rounded border border-line-strong bg-card px-1 font-mono">/</kbd>
+      {after}
     </>
   );
 }

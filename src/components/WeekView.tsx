@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { addDays, dateTile, endKey, formatDayLong, formatDayShort, formatWhen } from '../lib/time';
 import { eventsOnDay, startCounts, weekDays } from '../lib/view';
-import { CategoryTag, ChamberBadge, SaveButton } from './EventCard';
+import { CategoryTag, ChamberBadge, SaveButton, useContentLang } from './EventCard';
+import { useLang, useT } from '../i18n/react';
 
 interface Props {
   /** Events that pass the current filters, ignoring the "When" filter. */
@@ -37,17 +38,20 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
   const counts = useMemo(() => startCounts(events, days), [events, days]);
   const { starting, running } = useMemo(() => eventsOnDay(events, shown), [events, shown]);
   const isFirstWeek = first === todayKey;
+  const lang = useLang();
+  const ui = useT();
+  const t = ui.week;
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold">
-          {formatDayShort(days[0])} – {formatDayShort(days[6])}
+          {formatDayShort(days[0], lang)} – {formatDayShort(days[6], lang)}
         </h3>
         <div className="flex gap-2">
           {!isFirstWeek && (
             <button type="button" className="btn btn-outline" onClick={() => onDayChange(todayKey)}>
-              This week
+              {t.thisWeek}
             </button>
           )}
           <button
@@ -55,19 +59,19 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
             className="btn btn-outline"
             disabled={isFirstWeek}
             onClick={() => onDayChange(addDays(first, -7))}
-            aria-label="Previous week"
+            aria-label={t.previous}
           >
             <ChevronLeft aria-hidden="true" size={18} />
           </button>
-          <button type="button" className="btn btn-outline" onClick={() => onDayChange(addDays(first, 7))} aria-label="Next week">
+          <button type="button" className="btn btn-outline" onClick={() => onDayChange(addDays(first, 7))} aria-label={t.next}>
             <ChevronRight aria-hidden="true" size={18} />
           </button>
         </div>
       </div>
 
-      <div role="group" aria-label="Pick a day" className="mt-3 grid grid-cols-7 gap-1 sm:gap-2">
+      <div role="group" aria-label={t.pickDay} className="mt-3 grid grid-cols-7 gap-1 sm:gap-2">
         {days.map((d) => {
-          const tile = dateTile(d);
+          const tile = dateTile(d, lang);
           const picked = d === shown;
           const count = counts[d];
           return (
@@ -84,14 +88,16 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
             >
               {/* Screen readers hear "Tuesday, December 8, 16 events"; the tile shows "TUE 8 16". */}
               <span aria-hidden="true" className="text-[0.7rem] font-semibold tracking-wide">
-                {d === todayKey ? 'TODAY' : tile.weekday}
+                {d === todayKey ? t.todayTile : tile.weekday}
               </span>
-              <span className="sr-only">{formatDayLong(d).replace(/ d+$/, '')}</span>
-              <span className="text-xl font-bold">{tile.day}</span>
-              <span className="sr-only">{d === todayKey ? ' (today),' : ','}</span>
+              <span className="sr-only">{formatDayLong(d, lang)}</span>
+              <span aria-hidden="true" className="text-xl font-bold">
+                {tile.day}
+              </span>
+              <span className="sr-only">{d === todayKey ? t.todaySr : ','}</span>
               <span className={`text-[0.7rem] font-medium ${picked ? '' : 'text-ink-soft'}`}>
                 {count}
-                <span className="sr-only"> {count === 1 ? 'event' : 'events'}</span>
+                <span className="sr-only"> {t.events(count)}</span>
               </span>
             </button>
           );
@@ -99,16 +105,16 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
       </div>
 
       <h3 className="mt-6 text-lg font-bold" aria-live="polite">
-        {shown === todayKey ? 'Today · ' : ''}
-        {formatDayLong(shown)}
+        {shown === todayKey ? `${ui.explorer.today} · ` : ''}
+        {formatDayLong(shown, lang)}
         <span className="ml-2 font-mono text-sm font-semibold text-ink-soft">
-          {starting.length} {starting.length === 1 ? 'event' : 'events'}
+          {starting.length} {t.events(starting.length)}
         </span>
       </h3>
 
       {starting.length === 0 ? (
         <p className="mt-3 rounded-lg border border-dashed border-line-strong bg-card p-5 text-ink-soft">
-          Nothing new starts this day with the current filters. Try another day or clear a filter.
+          {t.empty}
         </p>
       ) : (
         <ul className="mt-3 grid gap-3 @xl:grid-cols-2">
@@ -129,13 +135,13 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
       {running.length > 0 && (
         <details className="mt-6 rounded-lg border border-line bg-card">
           <summary className="cursor-pointer p-4 font-bold">
-            Also running this day <span className="font-mono text-sm font-semibold text-ink-soft">({running.length})</span>
+            {t.alsoRunning} <span className="font-mono text-sm font-semibold text-ink-soft">({running.length})</span>
           </summary>
           <ul className="divide-y divide-line border-t border-line">
             {running.map((event) => (
               <li key={event.id} className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2">
                 <EventTitle event={event} onSelect={onSelect} selected={event.id === selectedId} className="font-semibold" />
-                <span className="font-mono text-xs text-ink-soft">through {formatDayShort(endKey(event))}</span>
+                <span className="font-mono text-xs text-ink-soft">{t.through(formatDayShort(endKey(event), lang))}</span>
               </li>
             ))}
           </ul>
@@ -156,9 +162,11 @@ function EventTitle({
   selected: boolean;
   className: string;
 }) {
+  const contentLang = useContentLang();
   return onSelect ? (
     <button
       type="button"
+      lang={contentLang}
       data-event-button={event.id}
       aria-expanded={selected}
       aria-controls={selected ? 'event-detail' : undefined}
@@ -168,7 +176,7 @@ function EventTitle({
       {event.title}
     </button>
   ) : (
-    <a href={event.source_url} target="_blank" rel="noopener" className={`text-ink hover:text-civic ${className}`}>
+    <a href={event.source_url} target="_blank" rel="noopener" lang={contentLang} className={`text-ink hover:text-civic ${className}`}>
       {event.title}
     </a>
   );
@@ -188,17 +196,24 @@ function WeekCard({
   onToggleSave: (id: string) => void;
 }) {
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
+  const lang = useLang();
+  const t = useT();
+  const contentLang = useContentLang();
   return (
     <article
       className={`flex h-full flex-col rounded-xl border bg-card p-4 shadow-card ${
         event.is_chamber_event ? 'border-chamber-strong border-l-4' : 'border-line'
       } ${selected ? 'outline-3 outline-offset-2 outline-civic' : ''}`}
     >
-      <p className="text-sm font-semibold text-civic">{formatWhen(event)}</p>
+      <p className="text-sm font-semibold text-civic">{formatWhen(event, lang)}</p>
       <h4 className="mt-1 leading-snug">
         <EventTitle event={event} onSelect={onSelect} selected={selected} className="text-base font-semibold" />
       </h4>
-      {where && <p className="mt-1 text-sm text-ink-soft">{where}</p>}
+      {where && (
+        <p lang={contentLang} className="mt-1 text-sm text-ink-soft">
+          {where}
+        </p>
+      )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
         {event.is_chamber_event && <ChamberBadge />}
         {event.categories.map((c) => (
@@ -206,13 +221,9 @@ function WeekCard({
         ))}
         <span className="-mr-2 ml-auto flex gap-0.5">
           <SaveButton event={event} saved={saved} onToggle={onToggleSave} />
-        <a
-          href={`/ics/${event.id}.ics`}
-          className="btn btn-sm btn-ghost"
-          aria-label={`Add “${event.title}” to your calendar`}
-        >
-          <CalendarPlus aria-hidden="true" size={16} /> Calendar
-        </a>
+          <a href={`/ics/${event.id}.ics`} className="btn btn-sm btn-ghost" aria-label={t.card.addToCalendarLabel(event.title)}>
+            <CalendarPlus aria-hidden="true" size={16} /> {t.card.calendar}
+          </a>
         </span>
       </div>
     </article>

@@ -19,7 +19,8 @@ async function expectNoViolations(page: Page, label: string) {
 
 async function open(page: Page, path: string) {
   await page.goto(path);
-  // Wait until the events island has hydrated and loaded every event.
+  // Wait until the events island has hydrated (Astro drops the ssr attribute) and loaded every event.
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
   await expect(page.locator('#events article').first()).toBeVisible();
   await expect(page.getByText('loading all events')).toHaveCount(0);
 }
@@ -54,11 +55,24 @@ for (const theme of ['light', 'dark'] as const) {
         await expectNoViolations(page, 'event details');
       });
 
+      test('saved events and quick picks', async ({ page }) => {
+        await open(page, '/');
+        await page.getByRole('group', { name: 'Quick picks' }).getByRole('button', { name: 'Free for kids' }).click();
+        await page.locator('#events article').first().getByRole('button', { name: /^Save/ }).click();
+        await expectNoViolations(page, 'quick pick and a saved heart');
+        await open(page, '/?view=saved');
+        await expect(page.getByText(/1 saved event/)).toBeVisible();
+        await expectNoViolations(page, 'saved view');
+      });
+
       if (screen === 'phone') {
         test('filter panel', async ({ page }) => {
           await open(page, '/');
           await page.getByRole('button', { name: /^Filters/ }).click();
-          await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+          const dialog = page.getByRole('dialog', { name: 'Filters' });
+          await expect(dialog).toBeVisible();
+          // Let the slide-up finish: mid-fade, text is still partly transparent and contrast reads low.
+          await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
           await expectNoViolations(page, 'filter panel');
         });
       }

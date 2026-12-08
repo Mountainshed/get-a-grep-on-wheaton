@@ -171,8 +171,8 @@ Filters are stored in the address bar, so any view can be bookmarked or shared:
 | `town` | `wheaton`, `kensington`, `silver-spring`, `glenmont`, `aspen-hill`, `nearby` (comma-separated) |
 | `cat` | `business`, `free`, `family`, `outdoors`, `arts`, `civic` (comma-separated; all must match) |
 | `src` | Source ids, e.g. `wk-chamber,mcpl` |
-| `when` | `today`, `weekend`, `30d` (ignored by the week view) |
-| `view` | `week` for the week view (the list is the default) |
+| `when` | `now` (happening now), `today`, `tonight` (timed events on at 5 PM or later), `weekend`, `30d` (ignored by the week view) |
+| `view` | `week` for the week view, `saved` for the visitor's saved events (the list is the default) |
 | `day` | The day picked in the week view, e.g. `2026-12-12` |
 | `event` | An event id, opened in the details panel |
 

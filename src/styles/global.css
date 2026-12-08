@@ -187,6 +187,7 @@
 
   /* Compact buttons inside event cards: icon plus a short label. */
   .btn-sm {
+    white-space: nowrap;
     min-height: 2.25rem;
     padding: 0.3rem 0.65rem;
     gap: 0.35rem;
@@ -196,6 +197,10 @@
   .btn-ghost {
     background: transparent;
     color: var(--color-civic);
+  }
+
+  .btn-ghost[aria-pressed='true'] {
+    background: var(--color-civic-soft);
   }
 
   .btn-ghost:hover {

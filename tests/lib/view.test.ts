@@ -61,3 +61,51 @@ describe('week view', () => {
     expect(Object.keys(counts)).toEqual(days);
   });
 });
+
+describe('saved events', () => {
+  it('reads stored ids defensively', async () => {
+    const { parseSaved } = await import('../../src/lib/saved.ts');
+    expect(parseSaved(null)).toEqual([]);
+    expect(parseSaved('not json')).toEqual([]);
+    expect(parseSaved('{"a":1}')).toEqual([]);
+    expect(parseSaved('["abc123", 42, "<script>", "abc123", "def456"]')).toEqual(['abc123', 'def456']);
+  });
+
+  it('toggles an id on and off', async () => {
+    const { toggleSaved } = await import('../../src/lib/saved.ts');
+    expect(toggleSaved(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggleSaved(['a', 'b'], 'a')).toEqual(['b']);
+  });
+
+  it('builds one calendar file from saved events', async () => {
+    const { savedCalendar } = await import('../../src/lib/saved.ts');
+    const ics = savedCalendar(
+      [
+        {
+          id: 'abc123',
+          title: 'Jazz on the Plaza',
+          description: 'Live jazz.',
+          start_date: '2026-12-12T18:00:00-05:00',
+          end_date: '2026-12-12T20:30:00-05:00',
+          all_day: false,
+          venue_name: 'Marian Fryer Town Plaza',
+          address: null,
+          town: 'Wheaton',
+          source_id: 'wheaton-urban-district',
+          source_name: 'Downtown Wheaton',
+          source_url: 'https://www.wheatonmd.org/do/jazz',
+          is_chamber_event: false,
+          categories: ['Free'],
+          is_free: true,
+          image_url: null,
+        },
+      ],
+      'https://example.org',
+      new Date('2026-12-07T20:30:00Z'),
+    );
+    expect(ics).toContain('X-WR-CALNAME:My saved Wheaton-area events');
+    expect(ics).toContain('UID:abc123@example.org');
+    expect(ics).toContain('DTSTART;TZID=America/New_York:20261212T180000');
+    expect(ics).toContain('DTSTAMP:20261207T203000Z');
+  });
+});

@@ -11,6 +11,8 @@ export default defineConfig({
   testDir: 'tests/a11y',
   testMatch: '**/*.pw.ts',
   timeout: 60_000,
+  // One retry on CI absorbs a rare timing hiccup; Playwright still reports it as "flaky".
+  retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,

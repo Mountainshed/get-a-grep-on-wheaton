@@ -4,6 +4,9 @@ import {
   DEFAULT_FILTERS,
   filterEvents,
   highlight,
+  isPickActive,
+  QUICK_PICKS,
+  togglePick,
   parseFilters,
   serializeFilters,
   timeframeRange,
@@ -93,6 +96,39 @@ describe('filters', () => {
     expect(ids({ categories: ['Free', 'Family & Kids'] })).toEqual(['2']);
     expect(ids({ when: 'today' })).toEqual(['2']);
     expect(ids({ when: 'weekend' })).toEqual(['1', '5']);
+  });
+
+  it('finds what is happening now and tonight', () => {
+    // NOW is Monday, Dec 7 at 3:30 PM Eastern.
+    const today = [
+      event({ id: 'afternoon', start_date: '2026-12-07T15:00:00-05:00', end_date: '2026-12-07T16:00:00-05:00' }),
+      event({ id: 'evening', start_date: '2026-12-07T19:00:00-05:00', end_date: null }),
+      event({ id: 'all-day', all_day: true, start_date: '2026-12-07T00:00:00-05:00', end_date: '2026-12-07T00:00:00-05:00' }),
+      event({ id: 'long', start_date: '2026-12-07T14:00:00-05:00', end_date: '2026-12-07T20:00:00-05:00' }),
+      event({ id: 'early', start_date: '2026-12-07T16:00:00-05:00', end_date: '2026-12-07T17:00:00-05:00' }),
+      event({ id: 'tomorrow', start_date: '2026-12-08T19:00:00-05:00', end_date: null }),
+    ];
+    const pick = (when: 'now' | 'tonight') =>
+      filterEvents(today, { ...DEFAULT_FILTERS, when }, NOW).map((e) => e.id);
+    expect(pick('now')).toEqual(['afternoon', 'all-day', 'long']);
+    expect(pick('tonight')).toEqual(['evening', 'long']);
+    expect(parseFilters('?when=tonight').when).toBe('tonight');
+  });
+
+  it('toggles quick picks without touching other filters', () => {
+    const kids = QUICK_PICKS.find((p) => p.id === 'kids')!;
+    const tonight = QUICK_PICKS.find((p) => p.id === 'tonight')!;
+    const start = { ...DEFAULT_FILTERS, towns: ['Wheaton' as const], categories: ['Outdoors/Parks' as const] };
+    const on = togglePick(start, kids);
+    expect(on.categories).toEqual(['Free', 'Family & Kids']);
+    expect(on.towns).toEqual(['Wheaton']);
+    expect(isPickActive(on, kids)).toBe(true);
+    const both = togglePick(on, tonight);
+    expect(both.when).toBe('tonight');
+    expect(isPickActive(both, kids)).toBe(true);
+    const off = togglePick(both, kids);
+    expect(off.categories).toEqual([]);
+    expect(off.when).toBe('tonight');
   });
 
   it('computes the weekend from any day', () => {

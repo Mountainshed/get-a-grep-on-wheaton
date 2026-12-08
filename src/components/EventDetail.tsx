@@ -2,11 +2,13 @@ import { CalendarPlus, ExternalLink, Link2, MapPin, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { endKey, formatDayLong, formatWhen, startKey } from '../lib/time';
-import { CategoryTag, ChamberBadge } from './EventCard';
+import { CategoryTag, ChamberBadge, SaveButton } from './EventCard';
 
 interface Props {
   event: ClientEvent;
   onClose: () => void;
+  saved: boolean;
+  onToggleSave: (id: string) => void;
 }
 
 function mapUrl(event: ClientEvent): string | null {
@@ -15,7 +17,7 @@ function mapUrl(event: ClientEvent): string | null {
 }
 
 /** The full details of one event: the right-hand panel on desktop. */
-export default function EventDetail({ event, onClose }: Props) {
+export default function EventDetail({ event, onClose, saved, onToggleSave }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState('');
 
@@ -126,6 +128,7 @@ export default function EventDetail({ event, onClose }: Props) {
         <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>
           <CalendarPlus aria-hidden="true" size={17} /> Add to calendar
         </a>
+        <SaveButton event={event} saved={saved} onToggle={onToggleSave} label="Save event" className="btn btn-outline" />
         <a className="btn btn-outline" href={event.source_url} target="_blank" rel="noopener">
           <ExternalLink aria-hidden="true" size={16} /> Event page on {event.source_name}
           <span className="sr-only"> (opens in a new tab)</span>

@@ -1,4 +1,4 @@
-import { CalendarPlus, ExternalLink, Star } from 'lucide-react';
+import { CalendarPlus, ExternalLink, Heart, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { highlight } from '../lib/filters';
@@ -35,6 +35,29 @@ export function ChamberBadge() {
   );
 }
 
+/** Heart toggle. The name stays "Save …"; aria-pressed carries the state, the filled heart shows it. */
+export function SaveButton({
+  event,
+  saved,
+  onToggle,
+  label = 'Save',
+  className = 'btn btn-sm btn-ghost',
+}: {
+  event: Pick<ClientEvent, 'id' | 'title'>;
+  saved: boolean;
+  onToggle: (id: string) => void;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <button type="button" className={className} aria-pressed={saved} onClick={() => onToggle(event.id)}>
+      <Heart aria-hidden="true" size={16} fill={saved ? 'currentColor' : 'none'} />
+      {label}
+      <span className="sr-only"> “{event.title}”</span>
+    </button>
+  );
+}
+
 /** Calendar-style date: "SAT / 12 / DEC", or "THRU / 25 / DEC" for events already under way. */
 export function DateTile({ event, ongoing = false }: { event: ClientEvent; ongoing?: boolean }) {
   const tile = dateTile(ongoing ? endKey(event) : startKey(event));
@@ -58,9 +81,11 @@ interface Props {
   selected?: boolean;
   /** Desktop: the title opens the details panel instead of the source page. */
   onSelect?: (id: string) => void;
+  saved?: boolean;
+  onToggleSave?: (id: string) => void;
 }
 
-export default function EventCard({ event, terms, ongoing = false, selected = false, onSelect }: Props) {
+export default function EventCard({ event, terms, ongoing = false, selected = false, onSelect, saved = false, onToggleSave }: Props) {
   const [expanded, setExpanded] = useState(false);
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
   const longDescription = event.description.length > 160;
@@ -70,13 +95,13 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
   return (
     <article
       aria-labelledby={titleId}
-      className={`flex gap-3 rounded-xl border bg-card p-4 shadow-card sm:gap-4 ${
+      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-xl border bg-card p-4 shadow-card sm:gap-x-4 ${
         event.is_chamber_event ? 'border-chamber-strong border-l-4' : 'border-line'
       } ${selected ? 'outline-3 outline-offset-2 outline-civic' : ''}`}
     >
       <DateTile event={event} ongoing={ongoing} />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="font-semibold text-civic">{when}</span>
           {event.is_chamber_event && <ChamberBadge />}
@@ -126,14 +151,17 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {event.categories.map((c) => (
-              <CategoryTag key={c} category={c} />
-            ))}
-            <span className="text-xs text-ink-soft">via {event.source_name}</span>
-          </div>
-          <div className="-mr-2 flex gap-1">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {event.categories.map((c) => (
+            <CategoryTag key={c} category={c} />
+          ))}
+          <span className="text-xs text-ink-soft">via {event.source_name}</span>
+        </div>
+      </div>
+
+      {/* Actions: their own full-width row on narrow cards, under the text on wider ones. */}
+      <div className="col-span-2 mt-2 -mr-2 -mb-1.5 flex justify-end gap-0.5 @lg:col-span-1 @lg:col-start-2">
+            {onToggleSave && <SaveButton event={event} saved={saved} onToggle={onToggleSave} />}
             <a className="btn btn-sm btn-ghost" href={`/ics/${event.id}.ics`} aria-label={`Add “${event.title}” to your calendar`}>
               <CalendarPlus aria-hidden="true" size={16} /> Calendar
             </a>
@@ -146,8 +174,6 @@ export default function EventCard({ event, terms, ongoing = false, selected = fa
             >
               <ExternalLink aria-hidden="true" size={16} /> Event page
             </a>
-          </div>
-        </div>
       </div>
     </article>
   );

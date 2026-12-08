@@ -2,13 +2,14 @@
  * View state that rides along with the filters in the URL:
  *
  *   ?view=week            the week view instead of the list
+ *   ?view=saved           the visitor's saved events (stored on their device)
  *   &event=<id>           an event open in the details panel
  *   &day=2026-12-09       the day picked in the week view
  */
 import type { SearchableEvent } from './filters';
 import { addDays, endKey, startKey } from './time';
 
-export type ViewMode = 'list' | 'week';
+export type ViewMode = 'list' | 'week' | 'saved';
 
 export interface ViewState {
   view: ViewMode;
@@ -26,7 +27,7 @@ export function parseView(search: string | URLSearchParams): ViewState {
   const event = params.get('event');
   const day = params.get('day');
   return {
-    view: params.get('view') === 'week' ? 'week' : 'list',
+    view: params.get('view') === 'week' ? 'week' : params.get('view') === 'saved' ? 'saved' : 'list',
     event: event && EVENT_ID.test(event) ? event : null,
     day: day && DAY_KEY.test(day) ? day : null,
   };
@@ -39,6 +40,7 @@ export function withView(filterQuery: string, state: ViewState): string {
     params.set('view', 'week');
     if (state.day) params.set('day', state.day);
   }
+  if (state.view === 'saved') params.set('view', 'saved');
   if (state.event) params.set('event', state.event);
   const qs = params.toString().replace(/%2C/g, ',');
   return qs ? `?${qs}` : '';

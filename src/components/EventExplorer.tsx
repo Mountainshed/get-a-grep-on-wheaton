@@ -1,21 +1,25 @@
-import { CalendarDays, Compass, List, Search, Share2, SlidersHorizontal, Star, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Compass, Heart, List, Search, Share2, SlidersHorizontal, Star, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { CATEGORIES, type Category, type Town } from '../lib/event';
 import {
   DEFAULT_FILTERS,
+  QUICK_PICKS,
   TIMEFRAMES,
   TIMEFRAME_LABELS,
   TOWN_OPTIONS,
   filterEvents,
   isDefault,
+  isPickActive,
   parseFilters,
   serializeFilters,
+  togglePick,
   tokenize,
   type FilterState,
 } from '../lib/filters';
 import { addDays, easternDateKey, formatDayLong, startKey } from '../lib/time';
-import { DEFAULT_VIEW, parseView, withView, type ViewState } from '../lib/view';
+import { SAVED_KEY, loadSaved, parseSaved, savedCalendar, storeSaved, toggleSaved } from '../lib/saved';
+import { DEFAULT_VIEW, parseView, withView, type ViewMode, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
 import EventDetail from './EventDetail';
 import WeekView from './WeekView';
@@ -175,6 +179,57 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const todayKey = easternDateKey(now);
   const selected = useMemo(() => (view.event ? events.find((e) => e.id === view.event) ?? null : null), [events, view.event]);
 
+  // Saved events live in this browser only. Other open tabs stay in step through the storage event.
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    setSavedIds(loadSaved());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SAVED_KEY) setSavedIds(parseSaved(e.newValue));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+  const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
+  const savedResults = useMemo(
+    () => (savedIds.length ? filterEvents(events, DEFAULT_FILTERS, now).filter((e) => savedSet.has(e.id)) : []),
+    [events, now, savedIds.length, savedSet],
+  );
+
+  // Forget saved events that are over (events.json lists upcoming events only).
+  useEffect(() => {
+    if (!loaded || loadError || !savedIds.length) return;
+    const known = new Set(events.map((e) => e.id));
+    const kept = savedIds.filter((id) => known.has(id));
+    if (kept.length !== savedIds.length) {
+      setSavedIds(kept);
+      storeSaved(kept);
+    }
+  }, [loaded, loadError, events, savedIds]);
+
+  const toggleSave = useCallback(
+    (id: string) => {
+      const title = events.find((e) => e.id === id)?.title ?? 'Event';
+      setSavedIds((prev) => {
+        const next = toggleSaved(prev, id);
+        storeSaved(next);
+        setAnnouncement(next.includes(id) ? `Saved “${title}”.` : `Removed “${title}” from saved events.`);
+        return next;
+      });
+    },
+    [events],
+  );
+
+  function downloadSaved() {
+    const ics = savedCalendar(savedResults, window.location.origin);
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'saved-wheaton-events.ics';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // A shared link to an event that has since ended (or never existed): drop it once everything has loaded.
   useEffect(() => {
     if (view.event && !selected && (loaded || loadError)) setView((v) => ({ ...v, event: null }));
@@ -196,6 +251,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
   const onSelect = isDesktop ? selectEvent : undefined;
   const weekMode = view.view === 'week';
+  const savedMode = view.view === 'saved';
+  const setMode = (mode: ViewMode) => setView((v) => ({ ...v, view: mode, day: mode === 'week' ? (v.day ?? todayKey) : v.day }));
   const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey), [results, visible, todayKey]);
   const terms = useMemo(() => tokenize(filters.q).include, [filters.q]);
 
@@ -237,9 +294,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   }, [events, now]);
   const hiddenTowns = TOWN_OPTIONS.filter((t) => townTotals[t] === 0 && !filters.towns.includes(t));
 
-  const shownCountFor = weekMode ? weekResults.length : results.length;
+  const shownCountFor = savedMode ? savedResults.length : weekMode ? weekResults.length : results.length;
   const activeFilterCount = filters.towns.length + filters.categories.length + filters.sources.length + (filters.chamber ? 1 : 0);
-  const quickWhen = TIMEFRAMES.filter((t) => t !== 'all');
 
   const searchBar = (
     <div className="explorer-search sticky top-0 z-20 -mx-4 bg-paper/95 px-4 pt-3 pb-2 backdrop-blur lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
@@ -284,9 +340,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         </p>
       </form>
 
-      {/* Phones: one Filters button plus quick picks; the full list opens in a panel. */}
-      <div className="scroll-row mt-2.5 lg:hidden">
-        <button type="button" className="chip" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
+      {/* Quick picks. Phones also get the Filters button (the full list opens in a panel) and the Chamber toggle. */}
+      <div role="group" aria-label="Quick picks" className={`scroll-row mt-2.5 ${savedMode ? 'hidden' : ''}`}>
+        <button type="button" className="chip lg:hidden" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
           <SlidersHorizontal aria-hidden="true" size={15} /> Filters
           {activeFilterCount > 0 && (
             <span className="rounded-full bg-civic px-1.5 text-xs font-semibold text-on-civic">
@@ -295,21 +351,25 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             </span>
           )}
         </button>
-        <button type="button" className="chip" aria-pressed={filters.chamber} onClick={() => update({ chamber: !filters.chamber })}>
+        <button
+          type="button"
+          className="chip lg:hidden"
+          aria-pressed={filters.chamber}
+          onClick={() => update({ chamber: !filters.chamber })}
+        >
           <Star aria-hidden="true" size={15} /> Chamber
         </button>
-        {!weekMode &&
-          quickWhen.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="chip"
-              aria-pressed={filters.when === t}
-              onClick={() => update({ when: filters.when === t ? 'all' : t })}
-            >
-              {TIMEFRAME_LABELS[t]}
-            </button>
-          ))}
+        {QUICK_PICKS.filter((pick) => !(weekMode && pick.patch.when)).map((pick) => (
+          <button
+            key={pick.id}
+            type="button"
+            className="chip"
+            aria-pressed={isPickActive(filters, pick)}
+            onClick={() => setFilters((f) => togglePick(f, pick))}
+          >
+            {pick.label}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -456,9 +516,38 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     </dialog>
   );
 
+  const renderGroups = (list: Group[]) => (
+    <div className="mt-4 space-y-8">
+      {list.map((group) => (
+        <section key={group.key} aria-labelledby={`day-${group.key}`}>
+          <h3
+            id={`day-${group.key}`}
+            className="mb-3 text-base font-bold tracking-tight lg:sticky lg:top-0 lg:z-10 lg:-mx-1 lg:bg-paper/95 lg:px-1 lg:py-2 lg:backdrop-blur"
+          >
+            {group.label}
+          </h3>
+          <div className="space-y-3">
+            {group.events.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                terms={terms}
+                ongoing={group.ongoing}
+                selected={event.id === view.event}
+                onSelect={onSelect}
+                saved={savedSet.has(event.id)}
+                onToggleSave={toggleSave}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+
   const listView =
     results.length === 0 ? (
-      <div className="mt-6 rounded-lg border border-dashed border-line-strong bg-card p-6 text-center">
+      <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
         <p className="font-bold">No events match.</p>
         <p className="mt-1 text-ink-soft">Try removing a filter or searching for something broader.</p>
         {!isDefault(filters) && (
@@ -469,30 +558,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       </div>
     ) : (
       <>
-        <div className="mt-4 space-y-8">
-          {groups.map((group) => (
-            <section key={group.key} aria-labelledby={`day-${group.key}`}>
-              <h3
-                id={`day-${group.key}`}
-                className="mb-3 text-base font-bold tracking-tight lg:sticky lg:top-0 lg:z-10 lg:-mx-1 lg:bg-paper/95 lg:px-1 lg:py-2 lg:backdrop-blur"
-              >
-                {group.label}
-              </h3>
-              <div className="space-y-3">
-                {group.events.map((event) => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
-                    terms={terms}
-                    ongoing={group.ongoing}
-                    selected={event.id === view.event}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        {renderGroups(groups)}
         {results.length > visible && (
           <div className="mt-6 text-center">
             <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
@@ -503,9 +569,37 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       </>
     );
 
-  const goTo = (target: 'list' | 'week' | 'chamber' | 'new') => {
-    if (target === 'list' || target === 'week') {
-      setView((v) => ({ ...v, view: target, day: target === 'week' ? (v.day ?? todayKey) : v.day }));
+  const savedGroups = useMemo(() => groupByDay(savedResults, todayKey), [savedResults, todayKey]);
+  const savedView = (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-civic-soft px-4 py-3 text-sm">
+        <p>
+          Your saved events are kept on this device only. Search and filters don't apply here.
+        </p>
+        {savedResults.length > 0 && (
+          <button type="button" className="btn btn-sm btn-primary" onClick={downloadSaved}>
+            <CalendarPlus aria-hidden="true" size={16} /> Add all to calendar
+          </button>
+        )}
+      </div>
+      {savedResults.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
+          <Heart aria-hidden="true" size={28} className="mx-auto text-civic" />
+          <p className="mt-2 font-bold">Nothing saved yet</p>
+          <p className="mt-1 text-ink-soft">Tap Save on any event to keep it here. Events drop off once they're over.</p>
+          <button type="button" className="btn btn-outline mt-4" onClick={() => setMode('list')}>
+            Browse events
+          </button>
+        </div>
+      ) : (
+        renderGroups(savedGroups)
+      )}
+    </div>
+  );
+
+  const goTo = (target: ViewMode | 'chamber' | 'new') => {
+    if (target === 'list' || target === 'week' || target === 'saved') {
+      setMode(target);
       document.getElementById('events')?.scrollIntoView({ block: 'start' });
       return;
     }
@@ -521,34 +615,47 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     }
   };
 
+  const savedBadge = savedResults.length > 0 && (
+    <span className="rounded-full bg-civic px-1.5 text-[0.7rem] leading-4 font-semibold text-on-civic">
+      {savedResults.length}
+    </span>
+  );
+
   // Phones and tablets: app-style tab bar along the bottom of the screen.
   const tabBar = (
     <nav
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-4">
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
         {(
           [
             ['list', 'Events', List],
             ['week', 'Week', CalendarDays],
+            ['saved', 'Saved', Heart],
             ['chamber', 'Chamber', Star],
             ['new', 'New here', Compass],
           ] as const
         ).map(([target, label, Icon]) => {
-          const current = (target === 'list' && !weekMode) || (target === 'week' && weekMode);
+          const current = target === view.view;
           return (
             <li key={target}>
               <button
                 type="button"
                 aria-current={current ? 'true' : undefined}
                 onClick={() => goTo(target)}
-                className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+                className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
                   current ? 'text-civic' : 'text-ink-soft hover:text-ink'
                 }`}
               >
                 <Icon aria-hidden="true" size={22} strokeWidth={current ? 2.4 : 2} />
                 {label}
+                {target === 'saved' && savedResults.length > 0 && (
+                  <span className="absolute top-1.5 left-1/2 ml-2">
+                    {savedBadge}
+                    <span className="sr-only"> events</span>
+                  </span>
+                )}
               </button>
             </li>
           );
@@ -570,7 +677,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       {/* Event details: the right-hand column on desktop, above the results on smaller screens. */}
       {selected && (
         <div className="explorer-right">
-          <EventDetail event={selected} onClose={closeEvent} />
+          <EventDetail event={selected} onClose={closeEvent} saved={savedSet.has(selected.id)} onToggleSave={toggleSave} />
         </div>
       )}
 
@@ -578,8 +685,10 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         {/* Result summary */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 lg:border-t lg:pt-3">
           <p aria-live="polite" className="text-sm text-ink-soft">
-            <strong className="text-base font-bold text-ink">{shownCountFor}</strong> {shownCountFor === 1 ? 'event' : 'events'}
-            {!isDefault(filters) && ' match'}
+            <strong className="text-base font-bold text-ink">{shownCountFor}</strong>{' '}
+            {savedMode ? 'saved ' : ''}
+            {shownCountFor === 1 ? 'event' : 'events'}
+            {!savedMode && !isDefault(filters) && ' match'}
             {!loaded && !loadError && <span> · loading all events…</span>}
             {loadError && <span className="text-warn"> · showing the first {events.length} only (offline?)</span>}
           </p>
@@ -590,22 +699,25 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               </span>
             )}
             <div role="group" aria-label="Show events as" className="segmented hidden lg:inline-flex">
-              <button type="button" aria-pressed={!weekMode} onClick={() => setView((v) => ({ ...v, view: 'list' }))}>
+              <button type="button" aria-pressed={view.view === 'list'} onClick={() => setMode('list')}>
                 <List aria-hidden="true" size={16} className="mr-1 inline" />
                 List
               </button>
-              <button
-                type="button"
-                aria-pressed={weekMode}
-                onClick={() => setView((v) => ({ ...v, view: 'week', day: v.day ?? todayKey }))}
-              >
+              <button type="button" aria-pressed={weekMode} onClick={() => setMode('week')}>
                 <CalendarDays aria-hidden="true" size={16} className="mr-1 inline" />
                 Week
               </button>
+              <button type="button" aria-pressed={savedMode} onClick={() => setMode('saved')} className="inline-flex items-center gap-1.5">
+                <Heart aria-hidden="true" size={16} className="inline" />
+                Saved
+                {savedBadge}
+              </button>
             </div>
-            <button type="button" className="btn btn-sm btn-outline" onClick={share}>
-              <Share2 aria-hidden="true" size={15} /> Share
-            </button>
+            {!savedMode && (
+              <button type="button" className="btn btn-sm btn-outline" onClick={share}>
+                <Share2 aria-hidden="true" size={15} /> Share
+              </button>
+            )}
           </div>
         </div>
 
@@ -618,8 +730,12 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               onDayChange={(day) => setView((v) => ({ ...v, day }))}
               selectedId={view.event}
               onSelect={onSelect}
+              savedIds={savedSet}
+              onToggleSave={toggleSave}
             />
           </div>
+        ) : savedMode ? (
+          savedView
         ) : (
           listView
         )}
@@ -627,6 +743,11 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
       {/* Desktop only: the Chamber rail, which the details panel replaces while it is open. */}
       {rail && <div className={selected ? 'hidden' : 'explorer-right hidden lg:block'}>{rail}</div>}
+
+      {/* Screen readers hear "Saved …" / "Removed …" when a heart is pressed. */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
 
       {tabBar}
     </section>

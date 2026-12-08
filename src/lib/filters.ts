@@ -7,14 +7,16 @@
 import { CATEGORIES, type Category, type GrepEvent, type Town } from './event';
 import { addDays, easternDateKey, endKey, endsAtMs, startKey, weekdayOf } from './time';
 
-export const TIMEFRAMES = ['all', 'today', 'weekend', '30d'] as const;
+export const TIMEFRAMES = ['all', 'now', 'today', 'tonight', 'weekend', '30d'] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
 
 export const TIMEFRAME_LABELS: Record<Timeframe, string> = {
   all: 'Anytime',
+  now: 'Happening now',
   today: 'Today',
-  weekend: 'This Weekend',
-  '30d': 'Next 30 Days',
+  tonight: 'Tonight',
+  weekend: 'This weekend',
+  '30d': 'Next 30 days',
 };
 
 export const TOWN_OPTIONS: Town[] = ['Wheaton', 'Kensington', 'Silver Spring', 'Glenmont', 'Aspen Hill', 'Nearby'];
@@ -182,9 +184,25 @@ export function timeframeRange(when: Timeframe, todayKey: string): { from: strin
   }
 }
 
+/**
+ * "Tonight": timed events today that start at 5 PM or later, or that are
+ * still going at 6 PM. All-day listings (exhibits, seasons) have no hours,
+ * so they are left out rather than guessed at.
+ */
+export function isTonight(event: Pick<GrepEvent, 'start_date' | 'end_date' | 'all_day'>, todayKey: string): boolean {
+  if (event.all_day) return false;
+  const start = startKey(event);
+  if (start > todayKey) return false;
+  if (start === todayKey && event.start_date.slice(11, 16) >= '17:00') return true;
+  if (!event.end_date) return false;
+  const endDay = event.end_date.slice(0, 10);
+  return endDay > todayKey || (endDay === todayKey && event.end_date.slice(11, 16) > '18:00');
+}
+
 export function filterEvents<T extends SearchableEvent>(events: T[], state: FilterState, now: Date = new Date()): T[] {
   const nowMs = now.getTime();
-  const range = timeframeRange(state.when, easternDateKey(now));
+  const todayKey = easternDateKey(now);
+  const range = timeframeRange(state.when, todayKey);
   const tokens = tokenize(state.q);
   const towns = new Set(state.towns);
   const sources = new Set(state.sources);
@@ -195,6 +213,9 @@ export function filterEvents<T extends SearchableEvent>(events: T[], state: Filt
     if (state.categories.length && !state.categories.every((c) => e.categories.includes(c))) return false;
     if (sources.size && !sources.has(e.source_id)) return false;
     if (range && (startKey(e) > range.to || endKey(e) < range.from)) return false;
+    // "Happening now": already started (events that have ended are dropped above).
+    if (state.when === 'now' && Date.parse(e.start_date) > nowMs) return false;
+    if (state.when === 'tonight' && !isTonight(e, todayKey)) return false;
     return matchesQuery(e, tokens);
   });
 }
@@ -221,4 +242,37 @@ export function highlight(text: string, terms: string[]): Array<{ text: string; 
     else runs.push({ text: text[i], match: marks[i] });
   }
   return runs;
+}
+
+/** One-tap presets shown above the results. */
+export interface QuickPick {
+  id: string;
+  label: string;
+  patch: Pick<Partial<FilterState>, 'when' | 'categories'>;
+}
+
+export const QUICK_PICKS: QuickPick[] = [
+  { id: 'now', label: 'Happening now', patch: { when: 'now' } },
+  { id: 'tonight', label: 'Tonight', patch: { when: 'tonight' } },
+  { id: 'weekend', label: 'This weekend', patch: { when: 'weekend' } },
+  { id: 'kids', label: 'Free for kids', patch: { categories: ['Free', 'Family & Kids'] } },
+  { id: 'outdoors', label: 'Outdoors', patch: { categories: ['Outdoors/Parks'] } },
+];
+
+export function isPickActive(state: FilterState, pick: QuickPick): boolean {
+  if (pick.patch.when && state.when !== pick.patch.when) return false;
+  return (pick.patch.categories ?? []).every((c) => state.categories.includes(c));
+}
+
+/** Apply a quick pick, or undo it if it is already on. Other filters stay as they are. */
+export function togglePick(state: FilterState, pick: QuickPick): FilterState {
+  if (isPickActive(state, pick)) {
+    const drop = new Set(pick.patch.categories ?? []);
+    return {
+      ...state,
+      when: pick.patch.when ? 'all' : state.when,
+      categories: state.categories.filter((c) => !drop.has(c)),
+    };
+  }
+  return { ...state, ...pick.patch };
 }

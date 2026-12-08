@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { addDays, dateTile, endKey, formatDayLong, formatDayShort, formatWhen } from '../lib/time';
 import { eventsOnDay, startCounts, weekDays } from '../lib/view';
-import { CategoryTag, ChamberBadge } from './EventCard';
+import { CategoryTag, ChamberBadge, SaveButton } from './EventCard';
 
 interface Props {
   /** Events that pass the current filters, ignoring the "When" filter. */
@@ -15,6 +15,8 @@ interface Props {
   selectedId: string | null;
   /** Desktop: open an event in the details panel. */
   onSelect?: (id: string) => void;
+  savedIds: Set<string>;
+  onToggleSave: (id: string) => void;
 }
 
 function daysBetween(from: string, to: string): number {
@@ -28,7 +30,7 @@ function weekStartFor(day: string, todayKey: string): string {
   return addDays(todayKey, Math.floor(offset / 7) * 7);
 }
 
-export default function WeekView({ events, todayKey, day, onDayChange, selectedId, onSelect }: Props) {
+export default function WeekView({ events, todayKey, day, onDayChange, selectedId, onSelect, savedIds, onToggleSave }: Props) {
   const shown = day < todayKey ? todayKey : day;
   const first = weekStartFor(shown, todayKey);
   const days = useMemo(() => weekDays(first), [first]);
@@ -112,7 +114,13 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
         <ul className="mt-3 grid gap-3 @xl:grid-cols-2">
           {starting.map((event) => (
             <li key={event.id}>
-              <WeekCard event={event} selected={event.id === selectedId} onSelect={onSelect} />
+              <WeekCard
+                event={event}
+                selected={event.id === selectedId}
+                onSelect={onSelect}
+                saved={savedIds.has(event.id)}
+                onToggleSave={onToggleSave}
+              />
             </li>
           ))}
         </ul>
@@ -166,7 +174,19 @@ function EventTitle({
   );
 }
 
-function WeekCard({ event, selected, onSelect }: { event: ClientEvent; selected: boolean; onSelect?: (id: string) => void }) {
+function WeekCard({
+  event,
+  selected,
+  onSelect,
+  saved,
+  onToggleSave,
+}: {
+  event: ClientEvent;
+  selected: boolean;
+  onSelect?: (id: string) => void;
+  saved: boolean;
+  onToggleSave: (id: string) => void;
+}) {
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
   return (
     <article
@@ -184,13 +204,16 @@ function WeekCard({ event, selected, onSelect }: { event: ClientEvent; selected:
         {event.categories.map((c) => (
           <CategoryTag key={c} category={c} />
         ))}
+        <span className="-mr-2 ml-auto flex gap-0.5">
+          <SaveButton event={event} saved={saved} onToggle={onToggleSave} />
         <a
           href={`/ics/${event.id}.ics`}
-          className="btn btn-sm btn-ghost -mr-2 ml-auto"
+          className="btn btn-sm btn-ghost"
           aria-label={`Add “${event.title}” to your calendar`}
         >
           <CalendarPlus aria-hidden="true" size={16} /> Calendar
         </a>
+        </span>
       </div>
     </article>
   );

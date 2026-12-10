@@ -1,6 +1,6 @@
 {
-  "last_synced_at": "2026-12-09T02:30:49-05:00",
-  "total_events": 341,
+  "last_synced_at": "2026-12-09T20:19:01-05:00",
+  "total_events": 353,
   "sources": [
     {
       "id": "wk-chamber",
@@ -11,9 +11,9 @@
       "ok": true,
       "event_count": 1,
       "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
-      "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 2062
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
+      "last_success_at": "2026-12-09T20:19:01-05:00",
+      "duration_ms": 2068
     },
     {
       "id": "wheaton-urban-district",
@@ -24,9 +24,9 @@
       "ok": true,
       "event_count": 3,
       "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
-      "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 3089
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
+      "last_success_at": "2026-12-09T20:19:01-05:00",
+      "duration_ms": 3137
     },
     {
       "id": "montgomery-parks",
@@ -37,9 +37,9 @@
       "ok": true,
       "event_count": 30,
       "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
-      "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 44131
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
+      "last_success_at": "2026-12-09T20:19:01-05:00",
+      "duration_ms": 44486
     },
     {
       "id": "mcpl",
@@ -48,11 +48,11 @@
       "is_chamber": false,
       "enabled": true,
       "ok": true,
-      "event_count": 190,
+      "event_count": 192,
       "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
-      "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 1631
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
+      "last_success_at": "2026-12-09T20:19:01-05:00",
+      "duration_ms": 1943
     },
     {
       "id": "kensington",
@@ -60,12 +60,12 @@
       "homepage": "https://tok.md.gov/events/",
       "is_chamber": false,
       "enabled": true,
-      "ok": true,
+      "ok": false,
       "event_count": 32,
-      "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
+      "error": "HTTP 403 for https://tok.md.gov/event/month/2026-12/",
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
       "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 40633
+      "duration_ms": 1066
     },
     {
       "id": "silver-spring-downtown",
@@ -74,11 +74,11 @@
       "is_chamber": false,
       "enabled": true,
       "ok": true,
-      "event_count": 85,
+      "event_count": 95,
       "error": null,
-      "last_attempt_at": "2026-12-09T02:30:49-05:00",
-      "last_success_at": "2026-12-09T02:30:49-05:00",
-      "duration_ms": 79136
+      "last_attempt_at": "2026-12-09T20:19:01-05:00",
+      "last_success_at": "2026-12-09T20:19:01-05:00",
+      "duration_ms": 78195
     }
   ]
 }

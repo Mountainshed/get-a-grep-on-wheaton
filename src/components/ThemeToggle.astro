@@ -20,42 +20,16 @@ const { lang = 'en' } = Astro.props;
   role="switch"
   aria-checked="false"
   data-theme-toggle
-  class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white hover:bg-white/10 sm:min-h-8 sm:border sm:border-white/60 sm:px-3"
+  title={UI[lang].theme.darkMode}
+  class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-soft hover:bg-hover hover:text-ink md:size-9"
 >
-  <span aria-hidden="true" class="theme-icon-moon"><Moon size={18} /></span>
-  <span aria-hidden="true" class="theme-icon-sun"><Sun size={18} /></span>
-  <span class="sr-only sm:not-sr-only">{UI[lang].theme.darkMode}</span>
-  <span aria-hidden="true" class="theme-track">
-    <span class="theme-thumb"></span>
-  </span>
+  <span aria-hidden="true" class="theme-icon-moon"><Moon size={17} /></span>
+  <span aria-hidden="true" class="theme-icon-sun"><Sun size={17} /></span>
+  <span class="sr-only">{UI[lang].theme.darkMode}</span>
 </button>
 
 <style>
-  .theme-track {
-    position: relative;
-    display: inline-block;
-    width: 2.1rem;
-    height: 1.2rem;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.25);
-    transition: background-color 0.15s;
-  }
-  /* Phones show just the moon or sun. */
-  @media (max-width: 39.99rem) {
-    .theme-track {
-      display: none;
-    }
-  }
-  .theme-thumb {
-    position: absolute;
-    top: 0.15rem;
-    left: 0.15rem;
-    width: 0.9rem;
-    height: 0.9rem;
-    border-radius: 999px;
-    background: #fff;
-    transition: transform 0.15s;
-  }
+  /* The icon shows what a press switches to. */
   .theme-icon-sun {
     display: none;
   }
@@ -64,13 +38,6 @@ const { lang = 'en' } = Astro.props;
   }
   :global([data-theme='dark']) .theme-icon-moon {
     display: none;
-  }
-  :global([data-theme='dark']) .theme-track {
-    background: var(--color-mark);
-  }
-  :global([data-theme='dark']) .theme-thumb {
-    transform: translateX(0.9rem);
-    background: #111418;
   }
 </style>
 
@@ -92,7 +59,7 @@ const { lang = 'en' } = Astro.props;
     function apply(theme) {
       root.dataset.theme = theme;
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', theme === 'dark' ? '#7d0d1f' : '#c41230');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#151519' : '#ffffff');
       buttons.forEach(function (button) {
         button.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
       });

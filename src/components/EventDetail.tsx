@@ -27,7 +27,7 @@ export function mapUrl(event: Pick<ClientEvent, 'address' | 'venue_name' | 'town
   return place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
 }
 
-/** The full details of one event: the right-hand panel on desktop, a panel that slides up on phones. */
+/** The full details of one event, shown in a panel over the list. */
 export default function EventDetail({ event, onClose, saved, onToggleSave, ended = false, todayKey }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState('');
@@ -71,20 +71,16 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
           onClose();
         }
       }}
-      className={`rounded-xl border bg-card p-4 ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">{t.heading}</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="-mr-2 inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-bold text-ink-soft hover:bg-civic-soft hover:text-ink"
-        >
+      <div className="drawer-head">
+        <p className="text-xs font-semibold tracking-wider text-ink-soft uppercase">{t.heading}</p>
+        <button type="button" onClick={onClose} className="drawer-close">
           <X aria-hidden="true" size={18} /> {ui.explorer.close}
           <span className="sr-only">{t.closeSuffix}</span>
         </button>
       </div>
 
+      <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
       {event.is_chamber_event && (
         <p className="mt-2">
           <ChamberBadge />
@@ -110,7 +106,7 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
             {time && (
               <>
                 <br />
-                <span className="font-semibold text-civic">{time}</span>
+                <span className="font-semibold text-accent">{time}</span>
               </>
             )}
             {closedAhead.length > 0 && (
@@ -184,9 +180,10 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
         <button type="button" className="btn btn-outline" onClick={copyLink}>
           <Link2 aria-hidden="true" size={16} /> {t.copyLink}
         </button>
-        <p role="status" className="min-h-5 text-sm font-semibold break-all text-ok">
+        <p role="status" className="min-h-5 text-sm font-semibold break-all text-ink">
           {copied}
         </p>
+      </div>
       </div>
     </section>
   );

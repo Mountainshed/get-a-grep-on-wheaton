@@ -275,3 +275,8 @@ export function formatSyncTime(iso: string | null | undefined, referenceIso: str
   }
   return formatTimestamp(iso, lang);
 }
+
+/** The last sync in the page header: "8:55 PM" if that was today, otherwise "Dec 18, 8:55 PM". */
+export function formatSyncShort(iso: string | null | undefined, now: Date, lang: Lang = 'en'): string {
+  return formatSyncTime(iso, now.toISOString(), lang).replace(/,? \d{4}(,| at)/, ',');
+}

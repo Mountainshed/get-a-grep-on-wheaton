@@ -32,6 +32,16 @@ export function cleanTitle(title: string): string {
     .replace(/\s+([.,!?:;])$/, '$1');
 }
 
+/** "Crafty Little Naturalist: Crafty Little Naturalist: Pinecones" → "Crafty Little Naturalist: Pinecones". */
+export function dropRepeatedPrefix(title: string): string {
+  let current = title;
+  for (;;) {
+    const next = current.replace(/^([^:]+):\s*\1\s*:\s*/i, '$1: ');
+    if (next === current) return current;
+    current = next;
+  }
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -54,7 +64,9 @@ type AdapterInfo = Pick<SourceAdapter, 'id' | 'name' | 'isChamber' | 'defaultTow
  * unusable date or link).
  */
 export function normalizeEvent(raw: RawEvent, adapter: AdapterInfo, seenAt: string): GrepEvent | null {
-  const title = cleanTitle(raw.title ?? '');
+  // The id comes from the title as posted, so tidying it further doesn't break saved events and shared links.
+  const postedTitle = cleanTitle(raw.title ?? '');
+  const title = dropRepeatedPrefix(postedTitle);
   if (!title || CANCELED.test(title)) return null;
   if (!raw.start?.isValid || !isHttpUrl(raw.url)) return null;
 
@@ -97,7 +109,7 @@ export function normalizeEvent(raw: RawEvent, adapter: AdapterInfo, seenAt: stri
   if (isFree) categories.push('Free');
 
   return {
-    id: eventId(adapter.id, title, start),
+    id: eventId(adapter.id, postedTitle, start),
     title,
     description,
     start_date: toIso(start),

@@ -3,15 +3,15 @@
  * The home page, in any language. src/pages/index.astro (English) and
  * src/pages/es/index.astro (Spanish) each render it with their language.
  */
-import { Languages, Star } from 'lucide-react';
+import { Languages } from 'lucide-react';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import ChamberSpotlight from './ChamberSpotlight.astro';
 import EventExplorer from './EventExplorer';
 import NewResidentPanel from './NewResidentPanel.astro';
 import SiteFooter from './SiteFooter.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { getChamberEvents, getEvents, getSyncStatus, siteUrl, toClientEvent } from '../lib/data';
-import { easternDateKey, endKey, formatDayShort, formatTimestamp, startKey } from '../lib/time';
+import { getEvents, getSyncStatus, siteUrl, toClientEvent } from '../lib/data';
+import { pickHighlights } from '../lib/highlights';
+import { formatSyncShort, formatTimestamp } from '../lib/time';
 import { HOME_PATH, LANG_NAMES, type Lang } from '../i18n/lang';
 import { UI } from '../i18n/ui';
 
@@ -28,22 +28,25 @@ const INITIAL_COUNT = 40;
 const events = getEvents();
 const status = getSyncStatus();
 const renderedAt = new Date().toISOString();
-const todayKey = easternDateKey(new Date(renderedAt));
+const picked = pickHighlights(events, new Date(renderedAt));
+const highlights = {
+  chamber: picked.chamber && toClientEvent(picked.chamber),
+  ongoing: picked.ongoing && toClientEvent(picked.ongoing),
+  featured: picked.featured && toClientEvent(picked.featured),
+};
 const sources = status.sources
   .filter((s) => s.enabled)
   .map((s) => ({ id: s.id, name: s.name, isChamber: s.is_chamber }));
-const sourceCount = sources.length;
 const chamberSource = status.sources.find((s) => s.is_chamber);
 const site = siteUrl(Astro.site);
-const chamberEvents = getChamberEvents();
 const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/members-calendar/';
 ---
 
 <BaseLayout title={ui.meta.title} description={ui.meta.description} lang={lang} alternates={HOME_PATH}>
   {
     lang === 'en' && (
-      <div id="lang-banner" hidden lang="es" class="border-b-2 border-chamber-strong bg-chamber-bg">
-        <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 lg:max-w-[90rem] lg:px-8">
+      <div id="lang-banner" hidden lang="es" class="border-b border-line bg-gold-soft">
+        <div class="column flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
           <p class="font-semibold">{ui.language.banner}</p>
           <div class="flex gap-2">
             <a href={HOME_PATH.es} hreflang="es" data-lang-switch={HOME_PATH.es} class="btn btn-sm btn-primary">
@@ -58,67 +61,54 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
     )
   }
 
-  <header class="masthead bg-masthead text-white">
-    <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-3 py-1.5 sm:px-4 lg:max-w-[90rem] lg:px-8 lg:py-3">
-      <div class="min-w-0">
-        {/* Sized to the screen, so the name stays on one line down to 320px. */}
-        <h1 class="text-[clamp(0.95rem,4.9vw,1.5rem)] leading-tight font-extrabold tracking-tight whitespace-nowrap lg:text-3xl">
-          <span lang="en">
-            Get a <span class="rounded bg-mark px-1 font-mono text-[#16120f] lg:px-1.5">GREP</span> on{" "}
-            <span class="tracking-[0.04em]">WHEATON</span>
-          </span>
-        </h1>
-        <p class="mt-1 hidden text-sm leading-snug text-masthead-tint lg:block">{ui.header.tagline}</p>
-      </div>
-      <div class="flex shrink-0 flex-col items-end gap-1.5">
-        <div class="flex items-center gap-1 sm:gap-2">
-          {/* Phones use the bottom tab bar instead of these. */}
-          <nav class="hidden items-center gap-4 pr-2 text-sm lg:flex" aria-label={ui.header.pageSections}>
-            <a href="#new-to-wheaton-rail" class="font-semibold whitespace-nowrap text-white hover:text-white">{ui.header.newHere}</a>
-            <a href="#subscribe" class="font-semibold text-white hover:text-white">{ui.header.subscribe}</a>
-          </nav>
-          <a
-            href={HOME_PATH[other]}
-            hreflang={other}
-            lang={other}
-            data-lang-switch={HOME_PATH[other]}
-            class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-semibold text-white no-underline hover:bg-white/10 hover:text-white sm:min-h-8 sm:border sm:border-white/60 sm:px-3"
-          >
-            <Languages aria-hidden="true" size={18} />
-            <span class="sr-only sm:not-sr-only">{LANG_NAMES[other]}</span>
-          </a>
-          <ThemeToggle lang={lang} />
-        </div>
-        <p class="hidden text-xs text-masthead-tint lg:block">
-          <strong class="text-white" data-upcoming-count>{events.length}</strong> {ui.header.upcomingFrom(sourceCount)}{" "}
-          <span aria-hidden="true">·</span>{" "}{ui.header.lastSynced} {formatTimestamp(status.last_synced_at, lang)}
-        </p>
+  {/* A thin line of Wheaton red along the top edge, over a slim bar that stays put. */}
+  <header class="sticky top-0 z-20 border-t-[3px] border-b border-t-brand border-b-line bg-card">
+    <div class="column flex h-[calc(var(--nav)-3px)] items-center justify-between gap-3">
+      {/* Sized to the screen, so the name stays on one line down to 320px. */}
+      <h1 class="text-[clamp(0.95rem,4.7vw,1.25rem)] font-extrabold tracking-tight whitespace-nowrap">
+        <span lang="en">
+          Get a <span class="rounded-md bg-mark px-1.5 py-0.5 font-bold text-[#111113]">GREP</span> on WHEATON
+        </span>
+      </h1>
+      <div class="flex items-center gap-1 text-sm font-medium md:gap-2">
+        {/* Phones have these in the bottom tab bar and the footer. */}
+        <nav class="hidden items-center gap-1 md:flex" aria-label={ui.header.pageSections}>
+          <button type="button" data-open-new aria-haspopup="dialog" class="rounded-lg px-2.5 py-1.5 text-ink-soft hover:bg-hover hover:text-ink">
+            {ui.header.newHere}
+          </button>
+          <a href="#subscribe" class="rounded-lg px-2.5 py-1.5 text-ink-soft no-underline hover:bg-hover hover:text-ink">{ui.header.subscribe}</a>
+        </nav>
+        <a
+          href={HOME_PATH[other]}
+          hreflang={other}
+          lang={other}
+          data-lang-switch={HOME_PATH[other]}
+          class="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg text-ink-soft no-underline hover:bg-hover hover:text-ink md:min-h-9 md:px-2.5"
+        >
+          <Languages aria-hidden="true" size={17} />
+          <span class="sr-only md:not-sr-only">{LANG_NAMES[other]}</span>
+        </a>
+        <ThemeToggle lang={lang} />
       </div>
     </div>
   </header>
-  {/* Gold, the third Wheaton color, as a rule under the header. */}
-  <div aria-hidden="true" class="h-1 bg-chamber-strong"></div>
 
-  <main class="mx-auto max-w-5xl space-y-2 px-3 pt-2 pb-6 sm:px-4 lg:max-w-[90rem] lg:space-y-3 lg:px-8 lg:pt-4">
-    {ui.language.contentNote && <p class="text-xs text-ink-soft">{ui.language.contentNote}</p>}
-    {/* Phones and tablets: the Chamber's next event in one line; its full panel is below the events. */}
-    {
-      chamberEvents.length > 0 && (
-        <a
-          href="#chamber-heading"
-          class="flex min-h-9 items-center gap-2 rounded-lg border border-chamber-strong bg-chamber-bg px-2.5 text-[0.8125rem] text-ink no-underline hover:bg-chamber-hover hover:text-ink lg:hidden"
-        >
-          <Star aria-hidden="true" size={15} className="shrink-0 text-chamber" />
-          <span class="shrink-0 font-bold text-chamber">{ui.card.chamber}</span>
-          <span class="min-w-0 flex-1 truncate font-semibold" lang={lang === 'en' ? undefined : 'en'}>{chamberEvents[0].title}</span>
-          <span class="shrink-0 text-ink-soft">
-            {startKey(chamberEvents[0]) < todayKey
-              ? ui.chamber.through(formatDayShort(endKey(chamberEvents[0]), lang))
-              : formatDayShort(startKey(chamberEvents[0]), lang)}
-          </span>
-        </a>
-      )
-    }
+  <main class="column pt-3 pb-8 md:pt-6">
+    <div class="mb-3 text-center md:mb-5">
+      {/* Phones skip the subtitle, so the events start higher up. */}
+      <p class="mb-2 leading-snug text-balance text-ink-soft max-sm:hidden">{ui.header.tagline}</p>
+      <p
+        class="inline-flex items-center gap-2 rounded-full border border-line bg-field px-3 py-0.5 text-xs text-balance text-ink max-sm:px-2.5 max-sm:text-[0.6875rem]"
+        title={`${ui.header.lastSynced} ${formatTimestamp(status.last_synced_at, lang)}`}
+      >
+        <span aria-hidden="true" class="size-1.5 shrink-0 rounded-full bg-mark"></span>
+        <span>
+          <span data-upcoming-count>{events.length}</span> {ui.header.upcoming} · {ui.header.sources(sources.length)} · {ui.header.synced}{' '}
+          <time data-synced datetime={status.last_synced_at}>{formatSyncShort(status.last_synced_at, new Date(renderedAt), lang)}</time>
+        </span>
+      </p>
+      {ui.language.contentNote && <p class="mt-1.5 text-xs text-balance text-ink-mute">{ui.language.contentNote}</p>}
+    </div>
     <EventExplorer
       client:load
       initialEvents={events.slice(0, INITIAL_COUNT).map(toClientEvent)}
@@ -126,23 +116,16 @@ const chamberCalendar = chamberSource?.homepage ?? 'https://www.wkchamber.org/me
       dataUrl="/events.json"
       sources={sources}
       renderedAt={renderedAt}
+      initialHighlights={highlights}
+      chamberCalendarUrl={chamberCalendar}
       lang={lang}
-    >
-      <div slot="rail" class="space-y-3">
-        <ChamberSpotlight events={chamberEvents} calendarUrl={chamberCalendar} todayKey={todayKey} variant="rail" lang={lang} />
-        <NewResidentPanel variant="rail" lang={lang} />
-      </div>
-    </EventExplorer>
-    {/* Phones and tablets: Chamber and new-resident panels after the events. Desktop shows them in the right-hand column. */}
-    <div class="space-y-3 pt-4 lg:hidden">
-      <ChamberSpotlight events={chamberEvents} calendarUrl={chamberCalendar} todayKey={todayKey} lang={lang} />
-      <NewResidentPanel lang={lang} />
-    </div>
+    />
   </main>
 
   <SiteFooter status={status} siteUrl={site} lang={lang} />
+  <NewResidentPanel lang={lang} />
   {/* Room for the phone tab bar, so it never covers the end of the footer. */}
-  <div aria-hidden="true" class="h-[calc(3.5rem+env(safe-area-inset-bottom))] lg:hidden"></div>
+  <div aria-hidden="true" class="h-[calc(3rem+env(safe-area-inset-bottom))] md:hidden"></div>
 
   <script is:inline>
     (function () {

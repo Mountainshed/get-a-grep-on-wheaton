@@ -1,35 +1,39 @@
-import { CalendarDays, CalendarPlus, Compass, Heart, List, Search, Share2, SlidersHorizontal, Star, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { CalendarDays, CalendarPlus, ChevronDown, Compass, Heart, List, Plus, Search, Share2, Star, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { CATEGORIES, type Category, type Town } from '../lib/event';
 import {
   DEFAULT_FILTERS,
-  QUICK_PICKS,
   TIMEFRAMES,
   TOWN_OPTIONS,
   MAX_QUERY_LENGTH,
   filterEvents,
   highlightTerms,
   isDefault,
-  isPickActive,
   parseFilters,
   serializeFilters,
-  togglePick,
   tokenize,
   type FilterState,
   type Timeframe,
 } from '../lib/filters';
-import { addDays, easternDateKey, endsAtMs, formatDayLong, startKey } from '../lib/time';
+import { groupEvents, pickHighlights, type Highlights } from '../lib/highlights';
+import { addDays, easternDateKey, endsAtMs, formatDayLong, formatSyncShort } from '../lib/time';
 import { SAVED_KEY, loadSaved, parseSaved, savedCalendar, storeSaved, toggleSaved } from '../lib/saved';
 import { DEFAULT_VIEW, parseView, shareableView, withView, type ViewMode, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
 import EventDetail from './EventDetail';
+import HighlightStrip from './HighlightStrip';
 import WeekView from './WeekView';
 import type { Lang } from '../i18n/lang';
 import { LangProvider } from '../i18n/react';
 import { UI, townLabel } from '../i18n/ui';
 
 const PAGE_SIZE = 40;
+
+/** The filters offered as pills under the search box; All filters has the rest. */
+const QUICK_TIMES: Timeframe[] = ['today', 'tonight', 'weekend'];
+const QUICK_TOWNS: Town[] = ['Wheaton', 'Silver Spring', 'Kensington'];
+const QUICK_CATEGORIES: Category[] = ['Free', 'Family & Kids', 'Outdoors/Parks'];
 
 export interface SourceOption {
   id: string;
@@ -46,68 +50,33 @@ interface Props {
   sources: SourceOption[];
   /** Build timestamp, so server and first client render agree on "now". */
   renderedAt: string;
-  /** Desktop right-hand column (Chamber spotlight, new-resident links), rendered by Astro. */
-  rail?: ReactNode;
+  /** Highlight cards as of the build, shown until every event has loaded. */
+  initialHighlights: Highlights<ClientEvent>;
+  /** The Chamber's own calendar, for when it has nothing listed here. */
+  chamberCalendarUrl: string;
   /** Language of the page's own text (event details stay as posted). */
   lang?: Lang;
 }
-
-const DESKTOP_QUERY = '(min-width: 64rem)';
 
 /** Marks the history entries this page adds: one for an opened event, or for a switch of view. */
 interface HistoryMark {
   grep: 'event' | 'view';
 }
 
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = () => setMatches(mq.matches);
-    onChange();
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [query]);
-  return matches;
-}
-
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-interface Group {
-  key: string;
-  label: string;
-  ongoing: boolean;
-  events: ClientEvent[];
-}
-
-function groupByDay(events: ClientEvent[], todayKey: string, lang: Lang): Group[] {
-  const t = UI[lang].explorer;
-  const groups = new Map<string, Group>();
-  const ongoing: ClientEvent[] = [];
-  for (const event of events) {
-    const key = startKey(event);
-    if (key < todayKey) {
-      ongoing.push(event);
-      continue;
-    }
-    let group = groups.get(key);
-    if (!group) {
-      const prefix = key === todayKey ? `${t.today} · ` : key === addDays(todayKey, 1) ? `${t.tomorrow} · ` : '';
-      group = { key, label: `${prefix}${formatDayLong(key, lang)}`, ongoing: false, events: [] };
-      groups.set(key, group);
-    }
-    group.events.push(event);
-  }
-  const result = [...groups.values()];
-  if (ongoing.length) {
-    result.push({ key: 'ongoing', label: t.ongoing, ongoing: true, events: ongoing });
-  }
-  return result;
-}
-
-export default function EventExplorer({ initialEvents, total, dataUrl, sources, renderedAt, rail, lang = 'en' }: Props) {
+export default function EventExplorer({
+  initialEvents,
+  total,
+  dataUrl,
+  sources,
+  renderedAt,
+  initialHighlights,
+  chamberCalendarUrl,
+  lang = 'en',
+}: Props) {
   const ui = UI[lang];
   const t = ui.explorer;
   const [events, setEvents] = useState<ClientEvent[]>(initialEvents);
@@ -118,26 +87,11 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [shareMessage, setShareMessage] = useState('');
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const urlReady = useRef(false);
   /** Set just before a page-like change, so the URL update adds a history entry. */
   const pushNext = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const sheetRef = useRef<HTMLDialogElement>(null);
-
-  // The phone filter panel has no place on desktop; close it if the window grows.
-  useEffect(() => {
-    if (isDesktop) setSheetOpen(false);
-  }, [isDesktop]);
-
-  // Open and close the phone filter panel as a real modal dialog (focus stays inside; Esc closes it).
-  useEffect(() => {
-    const dialog = sheetRef.current;
-    if (!dialog) return;
-    if (sheetOpen && !dialog.open) dialog.showModal();
-    if (!sheetOpen && dialog.open) dialog.close();
-  }, [sheetOpen]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // After hydration: read filters from the URL, use the real clock, load all events.
   useEffect(() => {
@@ -282,22 +236,25 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   }, []);
 
   // However the details were closed (button, Esc, Back), return focus to the event they were opened from.
+  const opener = useRef<HTMLElement | null>(null);
   const openedId = useRef<string | null>(null);
   useEffect(() => {
     closing.current = false;
     if (selected) {
       openedId.current = selected.id;
     } else if (openedId.current) {
-      document
-        .querySelector<HTMLElement>(`[data-event-button="${CSS.escape(openedId.current)}"]`)
-        ?.focus({ preventScroll: true });
+      const link = opener.current?.isConnected
+        ? opener.current
+        : document.querySelector<HTMLElement>(`[data-event-button="${CSS.escape(openedId.current)}"]`);
+      link?.focus({ preventScroll: true });
       openedId.current = null;
     }
   }, [selected]);
 
   const selectEvent = useCallback(
-    (id: string) => {
+    (id: string, from?: HTMLElement) => {
       if (view.event === id) return closeEvent();
+      opener.current = from ?? null;
       // Opening the panel adds a history entry; going from one event to another reuses it.
       pushNext.current = view.event === null;
       setView((v) => ({ ...v, event: id }));
@@ -312,7 +269,6 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     pushNext.current = true;
     setView((v) => ({ ...v, view: mode }));
   };
-  const groups = useMemo(() => groupByDay(results.slice(0, visible), todayKey, lang), [results, visible, todayKey, lang]);
   const terms = useMemo(() => highlightTerms(tokenize(filters.q)), [filters.q]);
 
   // Facet counts: how many events match each option, with the other filters as they are.
@@ -332,6 +288,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     };
   }, [events, filters, now, sources, view.view]);
 
+  const highlights = useMemo(() => pickHighlights(events, now), [events, now]);
+  const chamberTotal = useMemo(() => filterEvents(events, { ...DEFAULT_FILTERS, chamber: true }, now).length, [events, now]);
+
   // The header's "N upcoming events" was counted when the page was built; keep it current.
   const upcomingCount = useMemo(() => filterEvents(events, DEFAULT_FILTERS, now).length, [events, now]);
   useEffect(() => {
@@ -340,6 +299,13 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       el.textContent = String(upcomingCount);
     });
   }, [loaded, upcomingCount]);
+
+  // Same for "Synced 8:55 PM": once that's yesterday, the time needs its date.
+  useEffect(() => {
+    document.querySelectorAll<HTMLTimeElement>('time[data-synced]').forEach((el) => {
+      el.textContent = formatSyncShort(el.dateTime, now, lang);
+    });
+  }, [now, lang]);
 
   // A shared link can open an event that has since ended: say so, and offer nothing for it.
   const selectedEnded = selected !== null && endsAtMs(selected) < now.getTime();
@@ -367,270 +333,286 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     for (const e of filterEvents(events, DEFAULT_FILTERS, now)) totals[e.town] += 1;
     return totals;
   }, [events, now]);
-  const hiddenTowns = TOWN_OPTIONS.filter((t) => townTotals[t] === 0 && !filters.towns.includes(t));
+  const shownTowns = TOWN_OPTIONS.filter((town) => townTotals[town] > 0 || filters.towns.includes(town));
 
-  const shownCountFor = savedMode ? savedResults.length : weekMode ? weekResults.length : results.length;
-  const activeFilterCount = filters.towns.length + filters.categories.length + filters.sources.length + (filters.chamber ? 1 : 0);
+  const shownCount = savedMode ? savedResults.length : weekMode ? weekResults.length : results.length;
+
+  // Everything narrowing the list right now, each with how to undo it.
+  const setWhen = (when: Timeframe) => update({ when: filters.when === when ? 'all' : when });
+  const toggleTown = (town: Town) => update({ towns: toggle(filters.towns, town) });
+  const toggleCategory = (c: Category) => update({ categories: toggle(filters.categories, c) });
+  const toggleSource = (id: string) => update({ sources: toggle(filters.sources, id) });
+  const active: Array<{ key: string; label: string; remove: () => void }> = [
+    ...(filters.chamber ? [{ key: 'chamber', label: t.chamberEventsShort, remove: () => update({ chamber: false }) }] : []),
+    ...(filters.when !== 'all' && !weekMode
+      ? [{ key: 'when', label: ui.timeframes[filters.when], remove: () => update({ when: 'all' }) }]
+      : []),
+    ...filters.towns.map((town) => ({ key: town, label: townLabel(town, lang), remove: () => toggleTown(town) })),
+    ...filters.categories.map((c) => ({ key: c, label: ui.categories[c], remove: () => toggleCategory(c) })),
+    ...filters.sources.map((id) => ({
+      key: id,
+      label: sources.find((s) => s.id === id)?.name ?? id,
+      remove: () => toggleSource(id),
+    })),
+  ];
+  const filtering = !isDefault(filters);
 
   const searchBar = (
-    <div className="explorer-search sticky top-0 z-20 -mx-3 bg-paper px-3 pt-2 pb-1 sm:-mx-4 sm:px-4 lg:static lg:m-0 lg:p-0">
-      <form role="search" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor="grep" className="sr-only">
-          {t.searchLabel}
-        </label>
-        <div className="flex h-10 items-center rounded-lg border border-line-strong bg-card focus-within:border-civic focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-civic/40">
-          <Search aria-hidden="true" size={17} className="ml-3 shrink-0 text-ink-soft" />
-          <input
-            ref={searchRef}
-            id="grep"
-            type="search"
-            inputMode="search"
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            placeholder={t.placeholder}
-            maxLength={MAX_QUERY_LENGTH}
-            value={filters.q}
-            onChange={(e) => update({ q: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && filters.q) {
-                e.preventDefault();
-                update({ q: '' });
-              }
-            }}
-            className="min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none lg:text-sm placeholder:text-ink-soft"
-          />
-          {filters.q && (
-            <button
-              type="button"
-              onClick={() => update({ q: '' })}
-              className="mr-0.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-civic-soft hover:text-ink"
-            >
-              <X aria-hidden="true" size={18} />
-              <span className="sr-only">{t.clearSearch}</span>
-            </button>
-          )}
-        </div>
-      </form>
-
-      {/* Quick picks. Phones also get the Filters button (the full list opens in a panel) and the Chamber toggle. */}
-      <div role="group" aria-label={t.quickPicks} className={`scroll-row mt-1.5 ${savedMode ? 'hidden' : ''}`}>
-        <button type="button" className="chip lg:hidden" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
-          <SlidersHorizontal aria-hidden="true" size={15} /> {t.filters}
-          {activeFilterCount > 0 && (
-            <span className="rounded-full bg-civic px-1.5 text-xs font-semibold text-on-civic">
-              <span className="sr-only">, </span>
-              {activeFilterCount}
-              <span className="sr-only">{t.activeSuffix(activeFilterCount)}</span>
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          className="chip lg:hidden"
-          aria-pressed={filters.chamber}
-          onClick={() => update({ chamber: !filters.chamber })}
-        >
-          <Star aria-hidden="true" size={15} /> {t.chamberChip}
-        </button>
-        {QUICK_PICKS.filter((pick) => !(weekMode && pick.patch.when)).map((pick) => (
+    <form role="search" onSubmit={(e) => e.preventDefault()}>
+      <label htmlFor="grep" className="sr-only">
+        {t.searchLabel}
+      </label>
+      <div className="flex h-11 items-center rounded-xl border border-line bg-field focus-within:border-accent focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent hover:border-line-strong md:h-12">
+        <Search aria-hidden="true" size={18} className="ml-3.5 shrink-0 text-ink-mute" />
+        <input
+          ref={searchRef}
+          id="grep"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          placeholder={t.placeholder}
+          maxLength={MAX_QUERY_LENGTH}
+          value={filters.q}
+          onChange={(e) => update({ q: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && filters.q) {
+              e.preventDefault();
+              update({ q: '' });
+            }
+          }}
+          className="min-w-0 flex-1 bg-transparent px-2.5 text-base text-ink outline-none placeholder:text-ink-mute [&::-webkit-search-cancel-button]:hidden"
+        />
+        {filters.q ? (
           <button
-            key={pick.id}
             type="button"
-            className="chip"
-            aria-pressed={isPickActive(filters, pick)}
-            onClick={() => setFilters((f) => togglePick(f, pick))}
+            onClick={() => update({ q: '' })}
+            className="mr-1 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-hover hover:text-ink"
           >
-            {ui.quickPicks[pick.id] ?? pick.label}
+            <X aria-hidden="true" size={18} />
+            <span className="sr-only">{t.clearSearch}</span>
+          </button>
+        ) : (
+          <kbd aria-hidden="true" className="mr-3 hidden rounded border border-line px-1.5 font-mono text-xs text-ink-mute md:block">
+            /
+          </kbd>
+        )}
+      </div>
+    </form>
+  );
+
+  const allFilters = (
+    <button type="button" className="chip max-md:order-first max-md:min-h-9" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)}>
+      <Plus aria-hidden="true" size={13} className="-mr-0.5" /> {t.allFilters}
+      {active.length > 0 && (
+        <span className="rounded-full bg-brand px-1.5 text-xs font-semibold text-on-brand">
+          <span className="sr-only">, </span>
+          {active.length}
+          <span className="sr-only">{t.activeSuffix(active.length)}</span>
+        </span>
+      )}
+    </button>
+  );
+
+  const controls = (
+    <div className="controls flex items-center gap-1.5">
+      <PillRow label={t.quickPicks} hidden={savedMode}>
+        {!weekMode &&
+          QUICK_TIMES.map((when) => (
+            <button key={when} type="button" className="chip" aria-pressed={filters.when === when} onClick={() => setWhen(when)}>
+              {ui.timeframes[when]}
+            </button>
+          ))}
+        {QUICK_TOWNS.map((town) => (
+          <button key={town} type="button" className="chip" aria-pressed={filters.towns.includes(town)} onClick={() => toggleTown(town)}>
+            {townLabel(town, lang)}
           </button>
         ))}
+        {QUICK_CATEGORIES.map((c) => (
+          <button key={c} type="button" className="chip" aria-pressed={filters.categories.includes(c)} onClick={() => toggleCategory(c)}>
+            {c === 'Outdoors/Parks' ? t.outdoors : ui.categories[c]}
+          </button>
+        ))}
+      </PillRow>
+      {!savedMode && allFilters}
+      <div role="group" aria-label={t.showAs} className="segmented max-md:hidden">
+        <button type="button" aria-pressed={view.view === 'list'} onClick={() => setMode('list')}>
+          {t.views.list}
+        </button>
+        <button type="button" aria-pressed={weekMode} onClick={() => setMode('week')}>
+          {t.views.week}
+        </button>
+        <button type="button" aria-pressed={savedMode} onClick={() => setMode('saved')}>
+          {t.views.saved}
+          {savedResults.length > 0 && <SavedCount n={savedResults.length} />}
+        </button>
       </div>
+      <button type="button" className={`icon-btn max-md:size-8 ${savedMode ? 'max-md:hidden' : ''}`} onClick={share} title={t.share}>
+        <Share2 aria-hidden="true" size={15} />
+        <span className="sr-only">{t.share}</span>
+      </button>
     </div>
   );
 
-  const filterControls = (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-pressed={filters.chamber}
-          onClick={() => update({ chamber: !filters.chamber })}
-          className={`inline-flex min-h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-[0.8125rem] font-semibold ${
-            filters.chamber
-              ? 'border-chamber-strong bg-chamber-strong text-[#111418]'
-              : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-chamber-hover'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Star aria-hidden="true" size={16} />
-            <span className="lg:hidden">{t.chamberEventsFull}</span>
-            <span className="hidden lg:inline">{t.chamberEventsShort}</span>
-          </span>
-          <span className="chip-count">{counts.chamber}</span>
-        </button>
-      </div>
-
-      {!weekMode && (
-        <FilterRow label={t.rows.when}>
-          {TIMEFRAMES.map((tf) => (
-            <button key={tf} type="button" className="chip" aria-pressed={filters.when === tf} onClick={() => update({ when: tf })}>
-              {ui.timeframes[tf]} {tf !== 'all' && <span className="chip-count">{counts.when[tf]}</span>}
+  // What the list shows, and what is narrowing it. With nothing to say it's there for screen readers only.
+  const showSummary = filtering || savedMode || loadError;
+  const summary = (
+    <div className={showSummary ? 'flex flex-wrap items-center gap-x-2 gap-y-1.5' : 'sr-only'}>
+      <p aria-live="polite" className="mr-1 text-sm text-ink-soft">
+        <strong className="font-semibold text-ink">{shownCount}</strong>{' '}
+        {t.count(shownCount, savedMode ? 'saved' : filtering ? 'match' : 'all')}
+        {!loaded && !loadError && <span>{t.loading}</span>}
+        {loadError && <span className="text-ink">{t.offline(events.length)}</span>}
+      </p>
+      {filtering && !savedMode && (
+        <>
+          {active.map((f) => (
+            <button key={f.key} type="button" onClick={f.remove} className="pill inline-flex items-center gap-1 leading-6 hover:text-ink">
+              <span className="sr-only">{t.removeFilter} </span>
+              {f.label}
+              <X aria-hidden="true" size={12} />
             </button>
           ))}
-        </FilterRow>
-      )}
-
-      <FilterRow label={t.rows.town}>
-        {TOWN_OPTIONS.filter((town) => !hiddenTowns.includes(town)).map((town) => (
-          <button
-            key={town}
-            type="button"
-            className="chip"
-            aria-pressed={filters.towns.includes(town)}
-            onClick={() => update({ towns: toggle(filters.towns, town) })}
-          >
-            {townLabel(town, lang)} <span className="chip-count">{counts.towns[town]}</span>
-          </button>
-        ))}
-      </FilterRow>
-
-      <FilterRow label={t.rows.category}>
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className="chip"
-            aria-pressed={filters.categories.includes(c)}
-            onClick={() => update({ categories: toggle(filters.categories, c) })}
-          >
-            {ui.categories[c]} <span className="chip-count">{counts.categories[c]}</span>
-          </button>
-        ))}
-      </FilterRow>
-
-      <FilterRow label={t.rows.source}>
-        {sources.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className="chip"
-            aria-pressed={filters.sources.includes(s.id)}
-            onClick={() => update({ sources: toggle(filters.sources, s.id) })}
-          >
-            <span>{s.name}</span> <span className="chip-count">{counts.sources[s.id]}</span>
-          </button>
-        ))}
-      </FilterRow>
-    </>
-  );
-
-  // Desktop: the sticky left sidebar.
-  const sidebar = (
-    <div className="explorer-side hidden space-y-3 lg:block" aria-label={t.filters} role="group">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wider text-ink-soft uppercase">{t.filters}</h2>
-        {!isDefault(filters) && (
           <button
             type="button"
-            className="-my-1 py-1 text-sm font-semibold text-civic underline underline-offset-2"
+            className="min-h-6 px-1 text-[0.8125rem] font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
             onClick={() => setFilters(DEFAULT_FILTERS)}
           >
             {t.clearAll}
           </button>
-        )}
-      </div>
-      {filterControls}
-      <p className="border-t border-line pt-3 text-xs text-ink-soft">
-        <SearchTip lang={lang} />
-      </p>
+        </>
+      )}
     </div>
   );
 
-  // Phones and tablets: the same filters in a panel that slides up from the bottom.
-  const sheet = (
-    <dialog
-      ref={sheetRef}
-      aria-labelledby="filters-sheet-title"
-      onClose={() => setSheetOpen(false)}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setSheetOpen(false);
-      }}
-      className="sheet mt-auto mb-0 max-h-[88dvh] w-full max-w-none rounded-t-2xl bg-paper p-0 text-ink backdrop:bg-black/45 lg:hidden"
-    >
-      {sheetOpen && (
-        <div className="flex max-h-[88dvh] flex-col">
-          <div className="flex items-center justify-between border-b border-line px-4 py-1.5">
-            <h2 id="filters-sheet-title" className="text-lg font-bold">
-              {t.filters}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setSheetOpen(false)}
-              className="-mr-2 inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-ink-soft hover:bg-civic-soft hover:text-ink"
-            >
-              <X aria-hidden="true" size={18} /> {t.close}
-            </button>
-          </div>
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
-            {filterControls}
-            <p className="border-t border-line pt-4 text-sm text-ink-soft">
-              <SearchTip lang={lang} />
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-line bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, q: f.q }))}
-              disabled={activeFilterCount === 0 && filters.when === 'all'}
-            >
-              {t.clearFilters}
-            </button>
-            <button type="button" className="btn btn-primary flex-1" onClick={() => setSheetOpen(false)}>
-              {t.showN(shownCountFor)}
-            </button>
-          </div>
-        </div>
-      )}
-    </dialog>
+  const chipWithCount = (key: string, label: string, pressed: boolean, count: number | null, onClick: () => void) => (
+    <button key={key} type="button" className="chip" aria-pressed={pressed} onClick={onClick}>
+      {label} {count !== null && <span className="chip-count">{count}</span>}
+    </button>
   );
 
-  const renderGroups = (list: Group[]) => (
-    <div className="mt-1 space-y-3 lg:space-y-4">
-      {list.map((group) => (
-        <section key={group.key} aria-labelledby={`day-${group.key}`}>
-          <h3
-            id={`day-${group.key}`}
-            className="sticky top-(--list-top) z-10 -mx-1 bg-paper px-1 py-1.5 text-sm font-bold tracking-tight lg:top-0"
+  const filterDrawer = (
+    <Drawer open={drawerOpen} labelledBy="filters-title" onClose={() => setDrawerOpen(false)}>
+      <div className="flex min-h-full flex-col">
+        <div className="drawer-head">
+          <h2 id="filters-title" className="font-semibold">
+            {t.filters}
+          </h2>
+          <button type="button" onClick={() => setDrawerOpen(false)} className="drawer-close">
+            <X aria-hidden="true" size={18} /> {t.close}
+          </button>
+        </div>
+        <div className="flex-1 space-y-4 px-4 py-3">
+          <FilterRow label={t.rows.chamber}>
+            <button type="button" className="chip" aria-pressed={filters.chamber} onClick={() => update({ chamber: !filters.chamber })}>
+              <Star aria-hidden="true" size={14} /> {t.chamberEventsFull} <span className="chip-count">{counts.chamber}</span>
+            </button>
+          </FilterRow>
+          {!weekMode && (
+            <FilterRow label={t.rows.when}>
+              {TIMEFRAMES.map((tf) =>
+                chipWithCount(tf, ui.timeframes[tf], filters.when === tf, tf === 'all' ? null : counts.when[tf], () => update({ when: tf })),
+              )}
+            </FilterRow>
+          )}
+          <FilterRow label={t.rows.town}>
+            {shownTowns.map((town) => chipWithCount(town, townLabel(town, lang), filters.towns.includes(town), counts.towns[town], () => toggleTown(town)))}
+          </FilterRow>
+          <FilterRow label={t.rows.category}>
+            {CATEGORIES.map((c) => chipWithCount(c, ui.categories[c], filters.categories.includes(c), counts.categories[c], () => toggleCategory(c)))}
+          </FilterRow>
+          <FilterRow label={t.rows.source}>
+            {sources.map((s) => chipWithCount(s.id, s.name, filters.sources.includes(s.id), counts.sources[s.id], () => toggleSource(s.id)))}
+          </FilterRow>
+          <p className="border-t border-line pt-3 text-xs text-ink-soft">
+            <SearchTip lang={lang} />
+          </p>
+        </div>
+        <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, q: f.q }))}
+            disabled={active.length === 0}
           >
-            {group.label}
-          </h3>
-          <div className="event-rows">
-            {group.events.map((event) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                terms={terms}
-                ongoing={group.ongoing}
-                todayKey={todayKey}
-                selected={event.id === view.event}
-                onSelect={selectEvent}
-                saved={savedSet.has(event.id)}
-                onToggleSave={toggleSave}
-              />
-            ))}
-          </div>
-        </section>
+            {t.clearFilters}
+          </button>
+          <button type="button" className="btn btn-primary flex-1" onClick={() => setDrawerOpen(false)}>
+            {t.showN(shownCount)}
+          </button>
+        </div>
+      </div>
+    </Drawer>
+  );
+
+  const cards = (list: ClientEvent[], ongoing = false) => (
+    <div className="event-list">
+      {list.map((event) => (
+        <EventCard
+          key={event.id}
+          event={event}
+          terms={terms}
+          ongoing={ongoing}
+          todayKey={todayKey}
+          selected={event.id === view.event}
+          onSelect={selectEvent}
+          saved={savedSet.has(event.id)}
+          onToggleSave={toggleSave}
+        />
       ))}
     </div>
   );
 
+  /** Day groups, with the runs of days folded away under today's events (open while filtering, or in Saved). */
+  const renderGroups = (list: ClientEvent[], all: ClientEvent[], openOngoing: boolean) => {
+    const { days, ongoing } = groupEvents(list, todayKey);
+    const dayTotals = new Map(groupEvents(all, todayKey).days.map((d) => [d.key, d.events.length]));
+    const strip = ongoing.length > 0 && (
+      <details key={`ongoing-${openOngoing}`} open={openOngoing || undefined} className="group">
+        <summary className="surface flex min-h-10 items-center gap-2 px-3.5 text-sm hover:border-line-strong [&::-webkit-details-marker]:hidden">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brand" />
+          <span className="shrink-0 font-semibold">
+            {t.ongoing} <span className="font-normal text-ink-soft">({ongoing.length})</span>
+          </span>
+          <span lang={lang === 'en' ? undefined : 'en'} className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft group-open:invisible">
+            {ongoing.map((e) => e.title).join(' · ')}
+          </span>
+          <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-ink-soft transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-2 sm:mt-3">{cards(ongoing, true)}</div>
+      </details>
+    );
+    const todayFirst = days[0]?.key === todayKey;
+    return (
+      <div className="space-y-4">
+        {!todayFirst && strip}
+        {days.map((day) => (
+          <Fragment key={day.key}>
+            <section aria-labelledby={`day-${day.key}`}>
+              <div className="sticky top-(--nav) z-10 -mx-1 flex items-baseline justify-between gap-3 bg-paper px-1 py-2">
+                <h3 id={`day-${day.key}`} className="font-semibold tracking-tight">
+                  {dayLabel(day.key, todayKey, lang)}
+                </h3>
+                <p className="shrink-0 text-[0.8125rem] text-ink-mute">
+                  {dayTotals.get(day.key)} {t.count(dayTotals.get(day.key) ?? 0, 'all')}
+                </p>
+              </div>
+              {cards(day.events)}
+            </section>
+            {day.key === todayKey && strip}
+          </Fragment>
+        ))}
+      </div>
+    );
+  };
+
   const listView =
     results.length === 0 ? (
-      <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
-        <p className="font-bold">{t.noMatchTitle}</p>
+      <div className="surface border-dashed p-6 text-center">
+        <p className="font-semibold">{t.noMatchTitle}</p>
         <p className="mt-1 text-ink-soft">{t.noMatchBody}</p>
-        {!isDefault(filters) && (
+        {filtering && (
           <button type="button" className="btn btn-primary mt-4" onClick={() => setFilters(DEFAULT_FILTERS)}>
             {t.clearAllFilters}
           </button>
@@ -638,72 +620,62 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       </div>
     ) : (
       <>
-        {renderGroups(groups)}
+        {renderGroups(results.slice(0, visible), results, filtering)}
         {results.length > visible && (
-          <div className="mt-6 text-center">
+          <div className="mt-5 text-center">
             <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-              {t.showMore(Math.min(PAGE_SIZE, results.length - visible), results.length - visible)}
+              {t.showMore(results.length - visible)}
             </button>
           </div>
         )}
       </>
     );
 
-  const savedGroups = useMemo(() => groupByDay(savedResults, todayKey, lang), [savedResults, todayKey, lang]);
   const savedView = (
-    <div className="mt-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg bg-civic-soft px-3 py-2 text-[0.8125rem]">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[0.8125rem] text-ink-soft">
         <p>{t.saved.note}</p>
         {savedResults.length > 0 && (
-          <button type="button" className="btn btn-sm btn-primary" onClick={downloadSaved}>
+          <button type="button" className="btn btn-sm btn-outline" onClick={downloadSaved}>
             <CalendarPlus aria-hidden="true" size={16} /> {t.saved.addAll}
           </button>
         )}
       </div>
       {savedResults.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-dashed border-line-strong bg-card p-6 text-center">
-          <Heart aria-hidden="true" size={28} className="mx-auto text-civic" />
-          <p className="mt-2 font-bold">{t.saved.emptyTitle}</p>
+        <div className="surface border-dashed p-6 text-center">
+          <Heart aria-hidden="true" size={28} className="mx-auto text-accent" />
+          <p className="mt-2 font-semibold">{t.saved.emptyTitle}</p>
           <p className="mt-1 text-ink-soft">{t.saved.emptyBody}</p>
           <button type="button" className="btn btn-outline mt-4" onClick={() => setMode('list')}>
             {t.saved.browse}
           </button>
         </div>
       ) : (
-        renderGroups(savedGroups)
+        renderGroups(savedResults, savedResults, true)
       )}
     </div>
   );
 
+  const showChamber = () => {
+    setFilters({ ...DEFAULT_FILTERS, chamber: true });
+    setMode('list');
+    toTop();
+  };
   const goTo = (target: ViewMode | 'chamber' | 'new') => {
-    if (target === 'list' || target === 'week' || target === 'saved') {
-      setMode(target);
-      document.getElementById('events')?.scrollIntoView({ block: 'start' });
+    if (target === 'chamber') return showChamber();
+    if (target === 'new') {
+      (document.getElementById('new-to-wheaton') as HTMLDialogElement | null)?.showModal();
       return;
     }
-    if (target === 'chamber') {
-      document.getElementById('chamber-heading')?.closest('section')?.scrollIntoView({ block: 'start' });
-      return;
-    }
-    const panel = document.getElementById('new-to-wheaton') as HTMLDetailsElement | null;
-    if (panel) {
-      panel.open = true;
-      panel.scrollIntoView({ block: 'start' });
-      panel.querySelector('summary')?.focus();
-    }
+    setMode(target);
+    toTop();
   };
 
-  const savedBadge = savedResults.length > 0 && (
-    <span className="rounded-full bg-civic px-1.5 text-[0.7rem] leading-4 font-semibold text-on-civic">
-      {savedResults.length}
-    </span>
-  );
-
-  // Phones and tablets: app-style tab bar along the bottom of the screen.
+  // Phones: app-style tab bar along the bottom of the screen.
   const tabBar = (
     <nav
       aria-label={t.tabs.label}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {(
@@ -715,15 +687,16 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
             ['new', t.tabs.new, Compass],
           ] as const
         ).map(([target, label, Icon]) => {
-          const current = target === view.view;
+          const current = target === 'chamber' ? filters.chamber && view.view === 'list' : target === view.view && !(target === 'list' && filters.chamber);
           return (
             <li key={target}>
               <button
                 type="button"
                 aria-current={current ? 'true' : undefined}
+                aria-haspopup={target === 'new' ? 'dialog' : undefined}
                 onClick={() => goTo(target)}
                 className={`relative flex min-h-12 w-full flex-col items-center justify-center text-[0.6875rem] leading-4 font-semibold ${
-                  current ? 'text-civic' : 'text-ink-soft hover:text-ink'
+                  current ? 'text-accent' : 'text-ink-soft hover:text-ink'
                 }`}
               >
                 <Icon aria-hidden="true" size={20} strokeWidth={current ? 2.4 : 2} />
@@ -731,7 +704,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 {target === 'saved' && savedResults.length > 0 && (
                   <span className="absolute top-0.5 left-1/2 ml-2">
                     <span className="sr-only">, </span>
-                    {savedBadge}
+                    <SavedCount n={savedResults.length} />
                     <span className="sr-only">{t.tabBadge(savedResults.length)}</span>
                   </span>
                 )}
@@ -743,128 +716,160 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     </nav>
   );
 
-  const detail = selected && (
-    <EventDetail
-      event={selected}
-      onClose={closeEvent}
-      saved={savedSet.has(selected.id)}
-      onToggleSave={toggleSave}
-      ended={selectedEnded}
-      todayKey={todayKey}
-    />
-  );
-
   return (
     <LangProvider value={lang}>
-    <section
-      id="events"
-      aria-labelledby="events-heading"
-      className="explorer scroll-mt-2"
-      // Day headings stick just below the phone search bar, which has no chips in the saved view.
-      style={{ '--list-top': savedMode ? '3.2rem' : '5.8rem' } as CSSProperties}
-    >
-      <h2 id="events-heading" className="sr-only">
-        {t.heading}
-      </h2>
+      <section id="events" aria-labelledby="events-heading" className="space-y-3">
+        <h2 id="events-heading" className="sr-only">
+          {t.heading}
+        </h2>
 
-      {searchBar}
-      {sidebar}
-      {sheet}
+        {searchBar}
+        {controls}
+        {summary}
+        {filterDrawer}
 
-      {/* Event details: the right-hand column on desktop, a panel that slides up on smaller screens. */}
-      {selected && isDesktop && <div className="explorer-right">{detail}</div>}
-      {selected && !isDesktop && (
-        <DetailSheet eventId={selected.id} onClose={closeEvent}>
-          {detail}
-        </DetailSheet>
-      )}
-
-      <div className="explorer-main @container min-w-0">
-        {/* Result summary */}
-        <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p aria-live="polite" className="text-sm text-ink-soft">
-            <strong className="font-bold text-ink">{shownCountFor}</strong>{' '}
-            {t.count(shownCountFor, savedMode ? 'saved' : isDefault(filters) ? 'all' : 'match')}
-            {!loaded && !loadError && <span>{t.loading}</span>}
-            {loadError && <span className="text-warn">{t.offline(events.length)}</span>}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {shareMessage && (
-              <span role="status" className="text-sm font-semibold text-ok">
-                {shareMessage}
-              </span>
-            )}
-            <div role="group" aria-label={t.showAs} className="segmented hidden lg:inline-flex">
-              <button type="button" aria-pressed={view.view === 'list'} onClick={() => setMode('list')}>
-                <List aria-hidden="true" size={16} className="mr-1 inline" />
-                {t.views.list}
-              </button>
-              <button type="button" aria-pressed={weekMode} onClick={() => setMode('week')}>
-                <CalendarDays aria-hidden="true" size={16} className="mr-1 inline" />
-                {t.views.week}
-              </button>
-              <button type="button" aria-pressed={savedMode} onClick={() => setMode('saved')} className="inline-flex items-center gap-1.5">
-                <Heart aria-hidden="true" size={16} className="inline" />
-                {t.views.saved}
-                {savedBadge}
-              </button>
-            </div>
-            {!savedMode && (
-              <button type="button" className="btn btn-sm btn-outline" onClick={share}>
-                <Share2 aria-hidden="true" size={15} /> {t.share}
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Searching or filtering hides the highlights, so what matches is right there. */}
+        {view.view === 'list' && !filtering && (
+          <HighlightStrip
+            highlights={loaded ? highlights : initialHighlights}
+            now={now}
+            todayKey={todayKey}
+            selectedId={view.event}
+            onSelect={selectEvent}
+            chamberCount={chamberTotal}
+            onShowChamber={showChamber}
+            chamberCalendarUrl={chamberCalendarUrl}
+          />
+        )}
 
         {weekMode ? (
-          <div className="mt-2">
-            <WeekView
-              events={weekResults}
-              todayKey={todayKey}
-              day={view.day ?? todayKey}
-              onDayChange={(day) => setView((v) => ({ ...v, day }))}
-              selectedId={view.event}
-              onSelect={selectEvent}
-              savedIds={savedSet}
-              onToggleSave={toggleSave}
-            />
-          </div>
+          <WeekView
+            events={weekResults}
+            todayKey={todayKey}
+            day={view.day ?? todayKey}
+            onDayChange={(day) => setView((v) => ({ ...v, day }))}
+            selectedId={view.event}
+            onSelect={selectEvent}
+            savedIds={savedSet}
+            onToggleSave={toggleSave}
+          />
         ) : savedMode ? (
           savedView
         ) : (
           listView
         )}
-      </div>
 
-      {/* Desktop only: the Chamber rail, which the details panel replaces while it is open. */}
-      {rail && <div className={selected ? 'hidden' : 'explorer-right hidden lg:block'}>{rail}</div>}
+        {selected && (
+          <Drawer open labelledBy="event-detail-title" focusId="event-detail-title" contentKey={selected.id} onClose={closeEvent}>
+            <EventDetail
+              event={selected}
+              onClose={closeEvent}
+              saved={savedSet.has(selected.id)}
+              onToggleSave={toggleSave}
+              ended={selectedEnded}
+              todayKey={todayKey}
+            />
+          </Drawer>
+        )}
 
-      {/* Screen readers hear "Saved …" / "Removed …" when a heart is pressed. */}
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+        {/* Screen readers hear "Saved …" / "Removed …" when a heart is pressed. */}
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+        <p
+          role="status"
+          className={
+            shareMessage
+              ? 'surface fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 px-4 py-2 text-sm font-semibold md:bottom-6'
+              : 'sr-only'
+          }
+        >
+          {shareMessage}
+        </p>
 
-      {tabBar}
-    </section>
+        {tabBar}
+      </section>
     </LangProvider>
   );
 }
 
-/** Phones and tablets: event details in a panel that slides up over the list. */
-function DetailSheet({ eventId, onClose, children }: { eventId: string; onClose: () => void; children: ReactNode }) {
+function toTop() {
+  window.scrollTo({ top: 0 });
+}
+
+function dayLabel(key: string, todayKey: string, lang: Lang): string {
+  const t = UI[lang].explorer;
+  const prefix = key === todayKey ? `${t.today} · ` : key === addDays(todayKey, 1) ? `${t.tomorrow} · ` : '';
+  return `${prefix}${formatDayLong(key, lang)}`;
+}
+
+function SavedCount({ n }: { n: number }) {
+  return <span className="rounded-full bg-brand px-1.5 text-[0.7rem] leading-4 font-semibold text-on-brand">{n}</span>;
+}
+
+/** One line of filter pills. When they don't all fit it scrolls sideways, and fades at the edge with more to see. */
+function PillRow({ label, hidden, children }: { label: string; hidden: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ start: false, end: false });
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.scrollLeft > 4;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setMore((m) => (m.start === start && m.end === end ? m : { start, end }));
+  }, []);
+  // Which pills show depends on the view, so check after every render as well as on resize.
+  useEffect(check);
+  useEffect(() => {
+    const observer = new ResizeObserver(check);
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [check]);
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      onScroll={check}
+      className={`scroll-row min-w-0 flex-1 ${more.start ? 'fade-start' : ''} ${more.end ? 'fade-end' : ''} ${hidden ? 'invisible' : ''}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A modal panel: slides up on phones, in from the right on wider screens. Focus stays inside; Esc and the backdrop close it. */
+function Drawer({
+  open,
+  labelledBy,
+  focusId,
+  contentKey,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  labelledBy: string;
+  /** Move focus here once open, instead of to the first button. */
+  focusId?: string;
+  /** Changes when the panel shows something new: scrolls it back to the top. */
+  contentKey?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+    if (!open) return;
     dialog.scrollTop = 0;
-    document.getElementById('event-detail-title')?.focus();
-  }, [eventId]);
+    if (focusId) document.getElementById(focusId)?.focus();
+  }, [open, focusId, contentKey]);
   return (
     <dialog
       ref={ref}
-      aria-labelledby="event-detail-title"
+      aria-labelledby={labelledBy}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -873,9 +878,9 @@ function DetailSheet({ eventId, onClose, children }: { eventId: string; onClose:
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="sheet mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-xl overscroll-contain rounded-t-2xl bg-card p-0 pb-[env(safe-area-inset-bottom)] text-ink backdrop:bg-black/45 lg:hidden"
+      className="drawer"
     >
-      {children}
+      {open && children}
     </dialog>
   );
 }
@@ -885,7 +890,7 @@ function SearchTip({ lang }: { lang: Lang }) {
   return (
     <>
       {before}
-      <kbd className="rounded border border-line-strong bg-card px-1 font-mono">/</kbd>
+      <kbd className="rounded border border-line-strong px-1 font-mono">/</kbd>
       {after}
     </>
   );
@@ -894,7 +899,7 @@ function SearchTip({ lang }: { lang: Lang }) {
 function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label}>
-      <p className="mb-1 text-xs font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
+      <p className="mb-1.5 text-xs font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
       <div className="scroll-row">{children}</div>
     </div>
   );

@@ -23,10 +23,10 @@ const en = {
   skipToEvents: 'Skip to events',
   skipToContent: 'Skip to main content',
   header: {
-    towns: 'Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill',
-    tagline:
-      'Every local event in one search: the Chamber of Commerce, downtown Wheaton, parks, libraries and neighboring towns.',
-    upcomingFrom: (sources: number) => `upcoming events from ${sources} sources`,
+    tagline: 'Every local event in one search: downtown Wheaton, parks, libraries, and neighboring towns',
+    upcoming: 'upcoming events',
+    sources: (n: number) => `${n} ${plural(n, 'source', 'sources')}`,
+    synced: 'Synced',
     lastSynced: 'Last synced',
     pageSections: 'Page sections',
     newHere: 'New to Wheaton?',
@@ -44,13 +44,19 @@ const en = {
   chamber: {
     heading: 'Chamber Spotlight',
     org: 'Wheaton & Kensington Chamber of Commerce',
-    none: "No upcoming Chamber events are posted right now. Check back soon, or see the Chamber's own calendar.",
+    none: 'No upcoming Chamber events are posted right now.',
     thru: 'THRU',
     through: (day: string) => `Through ${day}`,
     addToCalendar: 'Add to calendar',
-    showAll: (n: number) => `Show all Chamber events (${n})`,
+    showAll: (n: number) => `All ${n} Chamber events`,
     calendar: 'Chamber calendar',
-    subscribe: 'Subscribe to Chamber events',
+  },
+  highlights: {
+    label: 'Highlights',
+    ongoing: 'Ongoing',
+    morning: 'This morning',
+    afternoon: 'This afternoon',
+    tonight: 'Tonight',
   },
   newHere: {
     title: 'New to Wheaton?',
@@ -80,7 +86,7 @@ const en = {
   explorer: {
     heading: 'Events',
     searchLabel: 'Search events',
-    placeholder: 'Search: storytime, jazz, Wheaton plaza…',
+    placeholder: 'Search storytime, jazz, farmers markets, Wheaton plaza…',
     clearSearch: 'Clear search',
     tip: [
       'Tip: every word you type must match. Put a phrase in quotes ("town plaza") or add a minus sign to leave a word out (-virtual). Press ',
@@ -88,8 +94,10 @@ const en = {
     ] as [string, string],
     quickPicks: 'Quick picks',
     filters: 'Filters',
+    allFilters: 'All Filters',
+    outdoors: 'Outdoors',
+    removeFilter: 'Remove filter:',
     activeSuffix: (_n: number) => ' active',
-    chamberChip: 'Chamber',
     chamberEventsFull: 'Chamber of Commerce events',
     chamberEventsShort: 'Chamber events',
     clearAll: 'Clear all',
@@ -97,10 +105,10 @@ const en = {
     clearFilters: 'Clear filters',
     close: 'Close',
     showN: (n: number) => `Show ${n} ${plural(n, 'event', 'events')}`,
-    rows: { when: 'When', town: 'Town', category: 'Category', source: 'Source' },
+    rows: { chamber: 'Chamber', when: 'When', town: 'Town', category: 'Category', source: 'Source' },
     noMatchTitle: 'No events match.',
     noMatchBody: 'Try removing a filter or searching for something broader.',
-    showMore: (n: number, left: number) => `Show ${n} more (${left} left)`,
+    showMore: (left: number) => `Show more events (${left} remaining)`,
     count: (n: number, mode: 'all' | 'match' | 'saved') =>
       mode === 'saved'
         ? plural(n, 'saved event', 'saved events')
@@ -119,7 +127,7 @@ const en = {
     tabBadge: (n: number) => plural(n, ' event', ' events'),
     today: 'Today',
     tomorrow: 'Tomorrow',
-    ongoing: 'Ongoing: started earlier, still running',
+    ongoing: 'Ongoing',
     saved: {
       note: "Your saved events are kept on this device only. Search and filters don't apply here.",
       addAll: 'Add all to calendar',
@@ -136,7 +144,6 @@ const en = {
     chamber: 'Chamber',
     save: 'Save',
     closedToday: 'Closed today',
-    addToCalendarLabel: (title: string) => `Add “${title}” to your calendar`,
   },
   detail: {
     heading: 'Event details',
@@ -174,19 +181,12 @@ const en = {
   },
   timeframes: {
     all: 'Anytime',
-    now: 'Happening now',
+    now: 'Happening Now',
     today: 'Today',
     tonight: 'Tonight',
-    weekend: 'This weekend',
-    '30d': 'Next 30 days',
+    weekend: 'This Weekend',
+    '30d': 'Next 30 Days',
   } satisfies Record<Timeframe, string>,
-  quickPicks: {
-    now: 'Happening now',
-    tonight: 'Tonight',
-    weekend: 'This weekend',
-    kids: 'Free for kids',
-    outdoors: 'Outdoors',
-  } as Record<string, string>,
   categories: {
     'Networking/Business': 'Networking/Business',
     Free: 'Free',
@@ -210,10 +210,10 @@ const es: Dictionary = {
   skipToEvents: 'Saltar a los eventos',
   skipToContent: 'Saltar al contenido principal',
   header: {
-    towns: 'Wheaton · Kensington · Silver Spring · Glenmont · Aspen Hill',
-    tagline:
-      'Todos los eventos locales en una sola búsqueda: la Cámara de Comercio, el centro de Wheaton, parques, bibliotecas y pueblos vecinos.',
-    upcomingFrom: (sources: number) => `próximos eventos de ${sources} fuentes`,
+    tagline: 'Todos los eventos locales en una sola búsqueda: el centro de Wheaton, parques, bibliotecas y pueblos vecinos',
+    upcoming: 'próximos eventos',
+    sources: (n: number) => `${n} ${plural(n, 'fuente', 'fuentes')}`,
+    synced: 'Actualizado:',
     lastSynced: 'Última actualización',
     pageSections: 'Secciones de la página',
     newHere: '¿Nuevo en Wheaton?',
@@ -231,13 +231,19 @@ const es: Dictionary = {
   chamber: {
     heading: 'Destacados de la Cámara',
     org: 'Wheaton & Kensington Chamber of Commerce',
-    none: 'La Cámara no tiene eventos próximos publicados por ahora. Vuelva pronto o consulte el calendario de la Cámara.',
+    none: 'La Cámara no tiene eventos próximos publicados por ahora.',
     thru: 'HASTA',
     through: (day: string) => `Hasta el ${day}`,
     addToCalendar: 'Agregar al calendario',
-    showAll: (n: number) => `Ver todos los eventos de la Cámara (${n})`,
+    showAll: (n: number) => `Los ${n} eventos de la Cámara`,
     calendar: 'Calendario de la Cámara',
-    subscribe: 'Suscribirse a los eventos de la Cámara',
+  },
+  highlights: {
+    label: 'Destacados',
+    ongoing: 'En curso',
+    morning: 'Esta mañana',
+    afternoon: 'Esta tarde',
+    tonight: 'Esta noche',
   },
   newHere: {
     title: '¿Nuevo en Wheaton?',
@@ -278,8 +284,10 @@ const es: Dictionary = {
     ] as [string, string],
     quickPicks: 'Atajos',
     filters: 'Filtros',
+    allFilters: 'Más filtros',
+    outdoors: 'Aire libre',
+    removeFilter: 'Quitar filtro:',
     activeSuffix: (n: number) => plural(n, ' filtro activo', ' filtros activos'),
-    chamberChip: 'Cámara',
     chamberEventsFull: 'Eventos de la Cámara de Comercio',
     chamberEventsShort: 'Eventos de la Cámara',
     clearAll: 'Borrar todo',
@@ -287,10 +295,10 @@ const es: Dictionary = {
     clearFilters: 'Borrar filtros',
     close: 'Cerrar',
     showN: (n: number) => `Ver ${n} ${plural(n, 'evento', 'eventos')}`,
-    rows: { when: 'Cuándo', town: 'Localidad', category: 'Categoría', source: 'Fuente' },
+    rows: { chamber: 'Cámara', when: 'Cuándo', town: 'Localidad', category: 'Categoría', source: 'Fuente' },
     noMatchTitle: 'Ningún evento coincide.',
     noMatchBody: 'Quite un filtro o busque algo más general.',
-    showMore: (n: number, left: number) => `Ver ${n} más (quedan ${left})`,
+    showMore: (left: number) => `Ver más eventos (quedan ${left})`,
     count: (n: number, mode: 'all' | 'match' | 'saved') =>
       mode === 'saved'
         ? plural(n, 'evento guardado', 'eventos guardados')
@@ -307,7 +315,7 @@ const es: Dictionary = {
     tabBadge: (n: number) => plural(n, ' evento', ' eventos'),
     today: 'Hoy',
     tomorrow: 'Mañana',
-    ongoing: 'En curso: empezaron antes y siguen',
+    ongoing: 'En curso',
     saved: {
       note: 'Sus eventos guardados se quedan solo en este dispositivo. La búsqueda y los filtros no se aplican aquí.',
       addAll: 'Agregar todos al calendario',
@@ -324,7 +332,6 @@ const es: Dictionary = {
     chamber: 'Cámara',
     save: 'Guardar',
     closedToday: 'Cerrado hoy',
-    addToCalendarLabel: (title: string) => `Agregar “${title}” a su calendario`,
   },
   detail: {
     heading: 'Detalles del evento',
@@ -368,13 +375,6 @@ const es: Dictionary = {
     tonight: 'Esta noche',
     weekend: 'Este fin de semana',
     '30d': 'Próximos 30 días',
-  },
-  quickPicks: {
-    now: 'Ahora mismo',
-    tonight: 'Esta noche',
-    weekend: 'Este fin de semana',
-    kids: 'Gratis para niños',
-    outdoors: 'Al aire libre',
   },
   categories: {
     'Networking/Business': 'Negocios y contactos',

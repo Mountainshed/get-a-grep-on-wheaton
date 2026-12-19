@@ -9,8 +9,9 @@ Commerce events first, and can be installed on a phone like an app.
   five nearby public libraries, the Town of Kensington and Downtown Silver Spring.
 - **GREP search.** Type to filter instantly. Use `"exact phrase"` and `-exclude`
   (for example `holiday -virtual`). Press <kbd>/</kbd> anywhere to jump to the search box.
-- **Filters.** A Chamber-only toggle, plus town, category, source and timeframe
-  (Today, This Weekend, Next 30 Days). Each chip shows how many events it would leave.
+- **Filters.** One-tap pills for the common ones (Today, Wheaton, Free), and an
+  *All Filters* panel with every timeframe, town, category and source, each
+  showing how many events it would leave.
 - **En español.** The whole site is also in Spanish at `/es/`. Event details stay
   as the organizers posted them (in English), and Spanish search words such as
   `gratis`, `niños` or `música` also find their English matches.
@@ -119,6 +120,7 @@ sites ask visitors to wait between requests. Refresh the browser afterwards.
    - works out the town from the venue, ZIP code or address;
    - tags categories from keywords and the source's own labels;
    - spots free events;
+   - tidies titles that repeat their own prefix ("Storytime: Storytime: Snow");
    - keeps a run of days (a light show, a skating season) as one event, with
      its daily hours and closed days when the source gives them. A run whose
      description lists performance times ("Dec 5 at 2 PM and 7 PM") becomes
@@ -126,7 +128,8 @@ sites ask visitors to wait between requests. Refresh the browser afterwards.
    - gives each event a stable id.
 3. **Merge.** Events listed by two sources are kept once, and the
    higher-priority source wins: the Chamber first, then Downtown Wheaton, and so on.
-   A source that lists the same run twice, or lists both a run and its
+   One source posting an event twice (same start, place and title, reading "&"
+   as "and") is merged into one copy. A source that lists the same run twice, or lists both a run and its
    individual performances, is cut down to one copy (the performances win).
    Past events move to `data/archive/`.
 4. **Fail safely.** If a source is down or its page layout changes, its
@@ -209,9 +212,24 @@ week view, the numbers ignore the time filter, and each day's number counts the
 events that start that day; runs of days are listed below it under *Also
 running this day*.
 
-On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get one column: the events first, then the Chamber and new-resident panels, with an event's details in a panel that slides up.
+### Layout and colors
 
-Each event is one slim row (time, title, place) under its day's heading; tapping it opens the address, description, tags and links. `tests/a11y/layout.pw.ts` checks how many rows fit on common screens.
+Everything sits in one centered column (1040px at most): the search box, one row
+of filters, up to three highlight cards, then the events by day. Event details,
+*All Filters* and *New to Wheaton?* open in a panel, from the right on wide
+screens and from the bottom on phones. Phones also get a tab bar along the bottom.
+
+- **Order.** Each day lists timed events first. Runs of days that are already
+  open (exhibits, skating) fold into one *Ongoing* line below today's events.
+- **Highlights** (`src/lib/highlights.ts`) are picked by rule: the next Chamber
+  event, the best-known run open today, and one event coming up, favoring
+  markets, festivals and shows in Wheaton and Kensington. They hide while
+  searching or filtering.
+- **Colors** are Wheaton's red, gold, white and black plus neutral grays, defined
+  once per theme at the top of `src/styles/global.css`. Event times are gold on
+  dark and red on light.
+
+`tests/a11y/layout.pw.ts` checks how many events fit on common screens.
 
 ### Install as an app
 
@@ -376,12 +394,12 @@ scripts/
     platforms/        reusable parsers for common calendar software
 src/
   components/         HomePage (the page, in any language), EventExplorer
-                      (search & filters), EventCard, EventDetail, WeekView,
-                      ChamberSpotlight, NewResidentPanel, SiteFooter
+                      (search & filters), HighlightStrip, EventCard, EventDetail,
+                      WeekView, NewResidentPanel, SiteFooter
   i18n/               languages, the English and Spanish dictionaries
   layouts/            BaseLayout.astro
   lib/                shared by pages and tests: event types, filters,
-                      time formatting, ics and rss builders, resources
+                      highlights, time formatting, ics and rss builders, resources
   pages/              index.astro, es/index.astro, 404.astro, events.json, feed.ics,
                       chamber.ics, feed.xml, ics/[id].ics, sw.js
   styles/global.css   Tailwind theme

@@ -3,40 +3,44 @@
 @import '@fontsource-variable/public-sans';
 
 /*
- * Wheaton colors: red first, white second, gold third.
- * The token names are older than the palette: "civic" is the main accent
- * (now Wheaton red), "masthead" the header, "mark" and "chamber-strong" gold.
- * Every text/background pair meets WCAG AA in both themes (most meet AAA).
+ * Wheaton's four colors: red, gold, white and black. Everything else is a
+ * neutral gray; there is no green, blue or orange anywhere.
+ *
+ *   paper, card, field, pill   surfaces, from the page up
+ *   line, line-strong          borders, resting and hovered
+ *   ink, ink-soft, ink-mute    text, from headlines down to metadata
+ *   brand                      red fills: the top bar, active filters, main buttons
+ *   accent                     links and event times: red on light, gold on dark
+ *   gold, gold-text, gold-soft Chamber accents; gold-text is the readable shade
+ *   red-text, red-soft         the Ongoing label
+ *
+ * Every text/background pair meets WCAG AA in both themes.
  */
 @theme {
-  --color-paper: #f6f4f2;
+  --color-paper: #fafafa;
   --color-card: #ffffff;
-  --color-ink: #16120f;
-  --color-ink-soft: #4a4240;
-  --color-line: #e7e1dc;
-  --color-line-strong: #a0958f;
-  --color-civic: #b0122c;
-  --color-civic-dark: #8a0d22;
-  --color-civic-soft: #fcebee;
-  --color-chamber: #6b4500;
-  --color-chamber-bg: #fff6dc;
-  --color-chamber-strong: #e8ad00;
-  --color-mark: #f8cf4a;
-  --color-ok: #1f6f35;
-  --color-warn: #9a4600;
-  /* Text on an ink or civic background, the masthead, and tag colors. */
-  --color-on-ink: #ffffff;
-  --color-on-civic: #ffffff;
-  --color-masthead: #c41230;
-  --color-masthead-tint: #ffe3e7;
-  --color-tile: #16120f;
-  --color-chamber-hover: #ffedb3;
-  --color-free-bg: #e3f4e8;
-  --color-free-line: #9fd3ad;
-  --color-civic-line: #f2c4cc;
+  --color-field: #ffffff;
+  --color-pill: #f4f4f5;
+  --color-pill-ink: #3f3f46;
+  --color-line: #e4e4e7;
+  --color-line-strong: #a1a1aa;
+  --color-ink: #111113;
+  --color-ink-soft: #52525b;
+  --color-ink-mute: #6b6b74;
+  --color-brand: #b91c2b;
+  --color-brand-hover: #98131f;
+  --color-on-brand: #ffffff;
+  --color-accent: #b91c2b;
+  --color-accent-hover: #8a0f1c;
+  --color-hover: #f4f4f5;
+  --color-gold: #ca8a04;
+  --color-gold-text: #854d0e;
+  --color-gold-soft: #fef6dc;
+  --color-red-text: #b91c2b;
+  --color-red-soft: #fdecee;
+  --color-mark: #eab308;
 
   --font-sans: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --shadow-card: 0 1px 2px rgb(22 18 15 / 0.06), 0 2px 6px rgb(22 18 15 / 0.04);
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -51,32 +55,38 @@
  */
 :root {
   color-scheme: only light;
+  /* Height of the red bar plus the navbar, which everything sticky sits below. */
+  --nav: calc(3.25rem + 3px);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --nav: calc(3.75rem + 3px);
+  }
 }
 
 :root[data-theme='dark'] {
   color-scheme: only dark;
-  --color-paper: #120f10;
-  --color-card: #1c1819;
-  --color-ink: #efe9e8;
-  --color-ink-soft: #bdb3b1;
-  --color-line: #352e2f;
-  --color-line-strong: #66595a;
-  --color-civic: #ff8e9e;
-  --color-civic-dark: #ffb3bf;
-  --color-civic-soft: #3a151b;
-  --color-chamber: #f6cf6a;
-  --color-chamber-bg: #2a210a;
-  --color-ok: #74d491;
-  --color-warn: #ffb066;
-  --color-on-ink: #16120f;
-  --color-on-civic: #1a0508;
-  --color-masthead: #7d0d1f;
-  --color-tile: #4a0b16;
-  --color-chamber-hover: #3a2d0b;
-  --color-free-bg: #12301c;
-  --color-free-line: #2f6b41;
-  --color-civic-line: #6e2a35;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --color-paper: #0d0d0f;
+  --color-card: #151519;
+  --color-field: #1c1c22;
+  --color-pill: #23232b;
+  --color-pill-ink: #d4d4d8;
+  --color-line: #26262e;
+  --color-line-strong: #3a3a46;
+  --color-ink: #f8f8fa;
+  --color-ink-soft: #a1a1aa;
+  --color-ink-mute: #8e8e99;
+  --color-brand: #c81e2b;
+  --color-brand-hover: #a81622;
+  --color-accent: #eab308;
+  --color-accent-hover: #facc15;
+  --color-hover: #1c1c22;
+  --color-gold: #eab308;
+  --color-gold-text: #eab308;
+  --color-gold-soft: #2a220c;
+  --color-red-text: #ff8d95;
+  --color-red-soft: #35141a;
 }
 
 @layer base {
@@ -84,7 +94,7 @@
     background: var(--color-paper);
     color: var(--color-ink);
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 1rem;
+    scroll-padding-top: calc(var(--nav) + 0.5rem);
   }
 
   body {
@@ -96,28 +106,23 @@
   }
 
   a {
-    color: var(--color-civic);
+    color: var(--color-accent);
     text-underline-offset: 0.18em;
   }
 
   a:hover {
-    color: var(--color-civic-dark);
+    color: var(--color-accent-hover);
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-civic);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
     border-radius: 4px;
   }
 
-  /* Inside the red header a red focus ring would vanish; use white. */
-  .masthead :focus-visible {
-    outline-color: #ffffff;
-  }
-
   mark {
     background: var(--color-mark);
-    color: #111418;
+    color: #111113;
     border-radius: 2px;
     padding: 0 1px;
   }
@@ -138,37 +143,50 @@
 }
 
 @layer components {
+  /* The single centered column everything sits in. */
+  .column {
+    width: 100%;
+    max-width: 1040px;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 40rem) {
+    .column {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  /* Filter pills: quiet until active, then Wheaton red. */
   .chip {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 0.35rem;
     white-space: nowrap;
-    border: 1px solid var(--color-line-strong);
-    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    background: var(--color-field);
     color: var(--color-ink);
     border-radius: 999px;
-    padding: 0.15rem 0.7rem;
+    padding: 0.1rem 0.7rem;
     font-size: 0.8125rem;
     font-weight: 500;
     min-height: 2rem;
   }
-
   .chip:hover {
-    border-color: var(--color-ink);
-    background: var(--color-civic-soft);
+    border-color: var(--color-line-strong);
   }
-
   .chip[aria-pressed='true'] {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-on-ink);
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+    color: var(--color-on-brand);
   }
-
   .chip-count {
-    font-family: var(--font-mono);
     font-size: 0.75rem;
-    font-weight: 500;
-    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-soft);
+  }
+  .chip[aria-pressed='true'] .chip-count {
+    color: inherit;
   }
 
   .btn {
@@ -184,213 +202,320 @@
     text-decoration: none;
     border: 1px solid transparent;
   }
-
-  /* Compact buttons: icon plus a short label. */
   .btn-sm {
     white-space: nowrap;
     min-height: 2rem;
-    padding: 0.2rem 0.6rem;
-    gap: 0.35rem;
+    padding: 0.2rem 0.65rem;
     font-size: 0.8125rem;
+    font-weight: 500;
   }
-
-  /* Icon-only buttons in event rows: finger-sized on phones, smaller with a mouse. */
-  .icon-btn {
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 0.5rem;
-    color: var(--color-ink-soft);
-  }
-  .icon-btn:not(.hidden) {
-    display: inline-flex;
-  }
-  @media (min-width: 64rem) and (pointer: fine) {
-    .icon-btn {
-      width: 2.125rem;
-      height: 2.125rem;
-    }
-  }
-  .icon-btn:hover {
-    background: var(--color-civic-soft);
-    color: var(--color-civic-dark);
-  }
-  .icon-btn[aria-pressed='true'] {
-    color: var(--color-civic);
-  }
-
-  /* A day's events: one box of slim rows with hairlines between them. */
-  .event-rows {
-    border: 1px solid var(--color-line);
-    border-radius: 0.625rem;
-    background: var(--color-card);
-  }
-  .event-rows > * + * {
-    border-top: 1px solid var(--color-line);
-  }
-  .event-row {
-    min-height: 3.25rem;
-  }
-  .event-rows > :first-child,
-  .event-rows > :first-child > .event-row {
-    border-top-left-radius: inherit;
-    border-top-right-radius: inherit;
-  }
-  .event-rows > :last-child,
-  .event-rows > :last-child > .event-row {
-    border-bottom-left-radius: inherit;
-    border-bottom-right-radius: inherit;
-  }
-  .event-row:hover {
-    background: var(--color-paper);
-  }
-  /* Chamber events stand out: gold edge and tint. */
-  .event-row.is-chamber {
-    background: var(--color-chamber-bg);
-    box-shadow: inset 3px 0 0 var(--color-chamber-strong);
-  }
-  .event-row.is-selected {
-    background: var(--color-civic-soft);
-    box-shadow: inset 3px 0 0 var(--color-civic);
-  }
-
   .btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }
-
   .btn-primary {
-    background: var(--color-civic);
-    color: var(--color-on-civic);
+    background: var(--color-brand);
+    color: var(--color-on-brand);
   }
-
   .btn-primary:hover {
-    background: var(--color-civic-dark);
-    color: var(--color-on-civic);
+    background: var(--color-brand-hover);
+    color: var(--color-on-brand);
   }
-
   .btn-outline {
-    background: var(--color-card);
+    border-color: var(--color-line);
+    color: var(--color-ink);
+  }
+  .btn-outline:hover {
     border-color: var(--color-line-strong);
+    background: var(--color-hover);
     color: var(--color-ink);
   }
 
-  .btn-outline:hover {
-    border-color: var(--color-ink);
+  /* Outlined icon-only buttons: finger-sized on phones, smaller with a mouse. */
+  .icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    color: var(--color-ink-soft);
+  }
+  @media (min-width: 48rem) {
+    .icon-btn {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+  .icon-btn:hover {
+    border-color: var(--color-line-strong);
+    background: var(--color-hover);
     color: var(--color-ink);
+  }
+  .icon-btn[aria-pressed='true'] {
+    color: var(--color-accent);
+  }
+
+  /* Small monochrome labels: town, category, Free. */
+  .pill {
+    display: inline-block;
+    white-space: nowrap;
+    border-radius: 0.375rem;
+    background: var(--color-pill);
+    color: var(--color-pill-ink);
+    padding: 0 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+
+  .surface {
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background: var(--color-card);
   }
 
   .scroll-row {
     display: flex;
     gap: 0.375rem;
     overflow-x: auto;
-    padding: 0.125rem;
+    padding: 0.1875rem;
+    margin: -0.1875rem;
     scrollbar-width: none;
   }
 
-  @media (min-width: 768px) {
-    .scroll-row {
-      flex-wrap: wrap;
-      overflow-x: visible;
+  /* A row with more to the side fades out at that edge instead of cutting a pill in half. */
+  .fade-end {
+    mask-image: linear-gradient(to left, transparent, #000 2rem);
+  }
+  .fade-start {
+    mask-image: linear-gradient(to right, transparent, #000 2rem);
+  }
+  .fade-start.fade-end {
+    mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  }
+
+  /* The filter row under the search box: tight enough on desktop that every pill fits on one line. */
+  @media (min-width: 64rem) {
+    .controls .chip {
+      padding-inline: 0.4375rem;
+      font-size: 0.78125rem;
+    }
+    .controls .scroll-row {
+      gap: 0.25rem;
     }
   }
 
   /*
-   * The events area. Phones and tablets stack everything in one column.
-   * From 1024px: filters on the left, events in the middle, and on the
-   * right the Chamber rail, or an event's details once one is picked.
+   * Event cards. Phones: time and labels on one line, then the title and the
+   * place. Wider: the time in its own column, then title, place and labels,
+   * then the buttons.
    */
-  .explorer {
-    display: flex;
-    flex-direction: column;
+  .event-list {
+    display: grid;
     gap: 0.5rem;
   }
-
-  @media (min-width: 64rem) {
-    .explorer {
-      display: grid;
-      grid-template-columns: 12.5rem minmax(0, 1fr) 17.5rem;
-      grid-template-rows: auto 1fr;
+  .event-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'time labels labels'
+      'title title actions'
+      'place place actions';
+    column-gap: 0.5rem;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    transition: border-color 0.12s;
+  }
+  .event-card:hover {
+    border-color: var(--color-line-strong);
+  }
+  .event-card.is-chamber {
+    border-left: 3px solid var(--color-gold);
+  }
+  .event-card.is-selected {
+    border-color: var(--color-accent);
+  }
+  .event-time {
+    grid-area: time;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-accent);
+  }
+  .event-title {
+    grid-area: title;
+    align-self: end;
+  }
+  .event-place {
+    grid-area: place;
+    align-self: start;
+    min-width: 0;
+  }
+  .event-labels {
+    grid-area: labels;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+  .event-actions {
+    grid-area: actions;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 0.5rem;
+  }
+  /* Phones: a finger-sized heart without a box, so it doesn't make the card taller. */
+  @media (max-width: 39.99rem) {
+    .event-actions .icon-btn {
+      margin: -0.25rem -0.5rem -0.25rem 0;
+      border-color: transparent;
+    }
+  }
+  @media (min-width: 40rem) {
+    .event-list {
+      gap: 0.75rem;
+    }
+    .event-card {
+      grid-template-columns: 9rem minmax(0, 1fr) auto;
       grid-template-areas:
-        'side search right'
-        'side main right';
-      column-gap: 1.5rem;
-      row-gap: 0.625rem;
-      align-items: start;
+        'time title actions'
+        'time place actions'
+        'time labels actions';
+      column-gap: 1rem;
+      padding: 0.5rem 0.875rem;
     }
-    .explorer-search {
-      grid-area: search;
+    .event-time {
+      display: flex;
+      align-self: stretch;
+      align-items: center;
+      border-right: 1px solid var(--color-line);
+      padding-right: 0.75rem;
+      font-size: 0.875rem;
     }
-    .explorer-main {
-      grid-area: main;
-    }
-    .explorer-side,
-    .explorer-right {
-      position: sticky;
-      top: 1rem;
-      max-height: calc(100dvh - 2rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: thin;
-    }
-    .explorer-side {
-      grid-area: side;
-      grid-row: 1 / -1;
-      padding: 0.15rem 0.25rem 1rem 0.1rem;
-    }
-    .explorer-right {
-      grid-area: right;
-      grid-row: 1 / -1;
-    }
-
-    /* Filter chips become a tidy list of rows in the sidebar. */
-    .explorer-side .scroll-row {
-      flex-direction: column;
-      flex-wrap: nowrap;
-      gap: 0;
-      padding: 0;
-    }
-    .explorer-side .chip {
-      justify-content: space-between;
-      white-space: normal;
-      text-align: left;
-      border-color: transparent;
-      background: transparent;
-      border-radius: 0.375rem;
-      min-height: 1.75rem;
-      padding: 0.1rem 0.5rem;
-    }
-    .explorer-side .chip:hover {
-      border-color: transparent;
-      background: var(--color-civic-soft);
-    }
-    .explorer-side .chip[aria-pressed='true'] {
-      background: var(--color-ink);
-      color: var(--color-on-ink);
+    .event-labels {
+      justify-content: flex-start;
+      margin-top: 0.25rem;
     }
   }
 
-  @media (min-width: 80rem) {
-    .explorer {
-      grid-template-columns: 13.5rem minmax(0, 1fr) 20rem;
-      column-gap: 2rem;
+  /* Highlight cards: side by side, or swiped sideways on phones so the events stay in view. */
+  .highlights {
+    display: flex;
+    gap: 0.625rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+  }
+  .highlight {
+    position: relative;
+    display: flex;
+    flex: 0 0 82%;
+    flex-direction: column;
+    scroll-snap-align: start;
+    border-top-width: 3px;
+    padding: 0.5rem 0.75rem 0.625rem;
+  }
+  .highlight:only-child {
+    flex-basis: 100%;
+  }
+  @media (min-width: 48rem) {
+    .highlights {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 1rem;
+      overflow: visible;
+      margin-inline: 0;
+      padding-inline: 0;
     }
   }
 
-  /* Phone filter panel: chips wrap instead of scrolling sideways, and it slides up. */
-  .sheet .scroll-row {
-    flex-wrap: wrap;
-    overflow: visible;
+  /* Panels: slide up from the bottom on phones, in from the right on wider screens. */
+  .drawer {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 88dvh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-line);
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--color-card);
+    color: var(--color-ink);
   }
-  .sheet[open] {
-    animation: sheet-up 0.22s ease-out;
+  .drawer::backdrop {
+    background: rgb(0 0 0 / 0.55);
   }
-  @keyframes sheet-up {
+  .drawer[open] {
+    animation: drawer-up 0.2s ease-out;
+  }
+  @media (min-width: 48rem) {
+    .drawer {
+      inset: 0 0 0 auto;
+      width: 27rem;
+      height: 100dvh;
+      max-height: none;
+      border-width: 0 0 0 1px;
+      border-radius: 0;
+    }
+    .drawer[open] {
+      animation-name: drawer-in;
+    }
+  }
+  @keyframes drawer-up {
     from {
       transform: translateY(2.5rem);
       opacity: 0;
     }
+  }
+  @keyframes drawer-in {
+    from {
+      transform: translateX(2.5rem);
+      opacity: 0;
+    }
+  }
+  .drawer .scroll-row {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .drawer-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-card);
+    padding: 0.375rem 1rem;
+  }
+  .drawer-close {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    gap: 0.25rem;
+    margin-right: -0.5rem;
+    border-radius: 0.5rem;
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .drawer-close:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
   }
 
   /*
@@ -414,27 +539,35 @@
     }
   }
 
-  /* List / Week switch */
+  /* List / Week / Saved switch */
   .segmented {
     display: inline-flex;
-    border: 1px solid var(--color-line-strong);
+    flex-shrink: 0;
+    border: 1px solid var(--color-line);
     border-radius: 0.5rem;
-    padding: 0.1rem;
-    background: var(--color-card);
+    padding: 2px;
+    background: var(--color-field);
   }
   .segmented button {
-    min-height: 1.75rem;
-    padding: 0.1rem 0.7rem;
-    border-radius: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.625rem;
+    padding: 0 0.5rem;
+    border-radius: 0.375rem;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-ink-soft);
   }
   .segmented button:hover {
     color: var(--color-ink);
   }
   .segmented button[aria-pressed='true'] {
-    background: var(--color-ink);
-    color: var(--color-on-ink);
+    background: var(--color-line);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  :root[data-theme='dark'] .segmented button[aria-pressed='true'] {
+    background: var(--color-line-strong);
   }
 }

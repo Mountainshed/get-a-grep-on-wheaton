@@ -4,9 +4,6 @@ import {
   DEFAULT_FILTERS,
   filterEvents,
   highlight,
-  isPickActive,
-  QUICK_PICKS,
-  togglePick,
   parseFilters,
   serializeFilters,
   timeframeRange,
@@ -113,22 +110,6 @@ describe('filters', () => {
     expect(pick('now')).toEqual(['afternoon', 'long']);
     expect(pick('tonight')).toEqual(['evening', 'long']);
     expect(parseFilters('?when=tonight').when).toBe('tonight');
-  });
-
-  it('toggles quick picks adding to the categories already chosen', () => {
-    const kids = QUICK_PICKS.find((p) => p.id === 'kids')!;
-    const tonight = QUICK_PICKS.find((p) => p.id === 'tonight')!;
-    const start = { ...DEFAULT_FILTERS, towns: ['Wheaton' as const], categories: ['Outdoors/Parks' as const] };
-    const on = togglePick(start, kids);
-    expect(on.categories).toEqual(['Free', 'Family & Kids', 'Outdoors/Parks']);
-    expect(on.towns).toEqual(['Wheaton']);
-    expect(isPickActive(on, kids)).toBe(true);
-    const both = togglePick(on, tonight);
-    expect(both.when).toBe('tonight');
-    expect(isPickActive(both, kids)).toBe(true);
-    const off = togglePick(both, kids);
-    expect(off.categories).toEqual(['Outdoors/Parks']);
-    expect(off.when).toBe('tonight');
   });
 
   it('computes the weekend from any day', () => {

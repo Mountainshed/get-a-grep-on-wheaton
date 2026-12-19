@@ -3,7 +3,6 @@ import type { GrepEvent } from '../../src/lib/event.ts';
 import { CATEGORIES } from '../../src/lib/event.ts';
 import {
   DEFAULT_FILTERS,
-  QUICK_PICKS,
   SPANISH_SEARCH_TERMS,
   TIMEFRAMES,
   filterEvents,
@@ -115,7 +114,6 @@ describe('dictionary', () => {
       const ui = UI[lang];
       for (const c of CATEGORIES) expect(ui.categories[c]).toBeTruthy();
       for (const t of TIMEFRAMES) expect(ui.timeframes[t]).toBeTruthy();
-      for (const pick of QUICK_PICKS) expect(ui.quickPicks[pick.id]).toBeTruthy();
     }
     expect(townLabel('Nearby', 'es')).toBe('Cerca');
     expect(townLabel('Silver Spring', 'es')).toBe('Silver Spring');

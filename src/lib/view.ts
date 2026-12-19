@@ -75,7 +75,8 @@ export function eventsOnDay<T extends DatedEvent>(events: T[], day: string): { s
     if (start === day) starting.push(e);
     else if (start < day && endKey(e) >= day && !(e.closed_dates ?? []).includes(day)) running.push(e);
   }
-  return { starting, running };
+  // Timed events first, then all-day ones and runs of days.
+  return { starting: [...starting.filter((e) => !e.all_day), ...starting.filter((e) => e.all_day)], running };
 }
 
 /** How many events start on each of the given days. */

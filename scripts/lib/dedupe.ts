@@ -1,4 +1,5 @@
 import { CATEGORIES, type Category, type GrepEvent } from '../../src/lib/event.ts';
+import { placeName } from '../../src/lib/place.ts';
 
 function mergeCategories(a: Category[], b: Category[]): Category[] {
   const set = new Set([...a, ...b]);
@@ -27,13 +28,45 @@ export function dedupeById(events: GrepEvent[]): GrepEvent[] {
   return [...byId.values()];
 }
 
-/** Title reduced to lowercase letters and digits, for cross-source matching. */
+/** Title reduced to lowercase letters and digits ("&" reads as "and"), for matching copies. */
 export function titleKey(title: string): string {
   return title
     .normalize('NFKD')
     .toLowerCase()
+    .replace(/&/g, ' and ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/**
+ * One event posted twice with small differences ("Yoga & Wine" and "Yoga and
+ * Wine", "Ave" and "Avenue"): same start, same place and same title once both
+ * are tidied up. Keeps the copy that says when it ends, then the one with the
+ * longer description, and fills in anything it was missing.
+ */
+export function dedupeSameSlot(events: GrepEvent[]): GrepEvent[] {
+  const bySlot = new Map<string, GrepEvent>();
+  const score = (e: GrepEvent) => (e.end_date ? 1_000_000 : 0) + e.description.length;
+  for (const event of events) {
+    const place = titleKey(placeName(event.venue_name, event.town) ?? event.address ?? '');
+    const key = [titleKey(event.title), event.start_date.slice(0, 16), event.all_day, place].join('|');
+    const existing = bySlot.get(key);
+    if (!existing) {
+      bySlot.set(key, event);
+      continue;
+    }
+    const [keep, lose] = score(event) > score(existing) ? [event, existing] : [existing, event];
+    bySlot.set(key, {
+      ...keep,
+      categories: mergeCategories(keep.categories, lose.categories),
+      is_chamber_event: keep.is_chamber_event || lose.is_chamber_event,
+      is_free: keep.is_free || lose.is_free,
+      description: keep.description || lose.description,
+      address: keep.address ?? lose.address,
+      image_url: keep.image_url ?? lose.image_url,
+    });
+  }
+  return [...bySlot.values()];
 }
 
 /**
@@ -51,8 +84,8 @@ export function dedupeAcrossSources(events: GrepEvent[], priorityOf: (sourceId: 
       continue;
     }
     if (existing.source_id === event.source_id) {
-      // Same source, same title and time but different id can't happen;
-      // keep both defensively by giving the second its own key.
+      // Same source, title and time but a different place (dedupeSameSlot
+      // merges the rest): two events, so the second gets its own key.
       byKey.set(`${key}|${event.id}`, event);
       continue;
     }

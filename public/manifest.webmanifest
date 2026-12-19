@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fbfaf8",
-  "theme_color": "#c41230",
+  "background_color": "#fafafa",
+  "theme_color": "#b91c2b",
   "lang": "en-US",
   "categories": ["events", "news", "lifestyle"],
   "icons": [

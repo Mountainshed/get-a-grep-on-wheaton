@@ -50,13 +50,16 @@ function zipTown(address: string | null | undefined): Town | null {
 
 /**
  * Decide which town an event belongs to:
- * venue name keyword → ZIP code → address keyword → adapter default → "Nearby".
+ * venue name keyword → ZIP code → address keyword → Takoma Park (its own
+ * city, which Silver Spring's calendar also covers) is "Nearby" → adapter
+ * default → "Nearby".
  */
 export function inferTown(input: TownInput, fallback: Town | null | undefined): Town {
   return (
     keywordTown(input.venueName) ??
     zipTown(input.address) ??
     keywordTown(input.address) ??
+    (/\btakoma park,?\s+(md|maryland)\b/i.test(`${input.venueName ?? ''} ${input.address ?? ''}`) ? 'Nearby' : null) ??
     fallback ??
     'Nearby'
   );

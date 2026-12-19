@@ -19,54 +19,54 @@ const googleAdd = (path: string) =>
   `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal(path))}`;
 ---
 
-<footer class="mt-14 border-t-4 border-ink bg-card">
-  <div class="mx-auto grid max-w-5xl gap-10 px-4 py-10 md:grid-cols-2 lg:max-w-[90rem] lg:px-8">
-    <section aria-labelledby="subscribe-heading" id="subscribe">
-      <h2 id="subscribe-heading" class="text-lg font-bold">{t.subscribe}</h2>
-      <p class="mt-1 text-sm text-ink-soft">{t.feedsIntro}</p>
-      <ul class="mt-4 space-y-4">
+<footer class="pb-8">
+  <div class="column grid items-start gap-3 md:grid-cols-2 md:gap-4">
+    <section aria-labelledby="subscribe-heading" id="subscribe" class="surface h-full p-4 md:p-5">
+      <h2 id="subscribe-heading" class="font-semibold">{t.subscribe}</h2>
+      <p class="mt-1 text-[0.8125rem] text-ink-soft">{t.feedsIntro}</p>
+      <ul class="mt-3 space-y-3 text-sm">
         <li>
-          <p class="font-bold">{t.allEvents}</p>
-          <p class="mt-1 flex flex-wrap gap-2 text-sm">
-            <a class="btn btn-outline" href={webcal('/feed.ics')}>Apple / Outlook</a>
-            <a class="btn btn-outline" href={googleAdd('/feed.ics')} target="_blank" rel="noopener">Google Calendar</a>
-            <a class="btn btn-outline" href="/feed.ics">{t.icsFile}</a>
+          <p class="font-semibold">{t.allEvents}</p>
+          <p class="mt-1.5 flex flex-wrap gap-1.5">
+            <a class="btn btn-sm btn-outline" href={webcal('/feed.ics')}>Apple / Outlook</a>
+            <a class="btn btn-sm btn-outline" href={googleAdd('/feed.ics')} target="_blank" rel="noopener">Google Calendar</a>
+            <a class="btn btn-sm btn-outline" href="/feed.ics">{t.icsFile}</a>
           </p>
         </li>
         <li>
-          <p class="flex items-center gap-1.5 font-bold"><Star aria-hidden="true" size={16} className="text-chamber" /> {t.chamberOnly}</p>
-          <p class="mt-1 flex flex-wrap gap-2 text-sm">
-            <a class="btn btn-outline" href={webcal('/chamber.ics')}>Apple / Outlook</a>
-            <a class="btn btn-outline" href={googleAdd('/chamber.ics')} target="_blank" rel="noopener">Google Calendar</a>
-            <a class="btn btn-outline" href="/chamber.ics">{t.icsFile}</a>
+          <p class="flex items-center gap-1.5 font-semibold"><Star aria-hidden="true" size={15} className="text-gold-text" /> {t.chamberOnly}</p>
+          <p class="mt-1.5 flex flex-wrap gap-1.5">
+            <a class="btn btn-sm btn-outline" href={webcal('/chamber.ics')}>Apple / Outlook</a>
+            <a class="btn btn-sm btn-outline" href={googleAdd('/chamber.ics')} target="_blank" rel="noopener">Google Calendar</a>
+            <a class="btn btn-sm btn-outline" href="/chamber.ics">{t.icsFile}</a>
           </p>
         </li>
         <li>
-          <p class="font-bold">RSS</p>
-          <p class="mt-1 text-sm">
-            <a href="/feed.xml" class="font-mono break-all">{siteUrl}/feed.xml</a>
+          <p class="font-semibold">RSS</p>
+          <p class="mt-0.5">
+            <a href="/feed.xml" class="break-all">{siteUrl}/feed.xml</a>
           </p>
         </li>
       </ul>
     </section>
 
-    <section aria-labelledby="sources-heading">
-      <h2 id="sources-heading" class="text-lg font-bold">{t.sources}</h2>
-      <p class="mt-1 text-sm text-ink-soft">
+    <section aria-labelledby="sources-heading" class="surface h-full p-4 md:p-5">
+      <h2 id="sources-heading" class="font-semibold">{t.sources}</h2>
+      <p class="mt-1 text-[0.8125rem] text-ink-soft">
         {t.syncedBefore} <strong class="text-ink">{formatTimestamp(status.last_synced_at, lang)}</strong> {t.syncedAfter}
       </p>
-      <ul class="mt-4 space-y-2 text-sm">
+      <ul class="mt-3 space-y-1.5 text-[0.8125rem]">
         {
           status.sources.map((s) => (
             <li class="flex items-start gap-2">
               <span
-                class={`mt-0.5 font-mono font-bold ${s.ok ? 'text-ok' : s.enabled ? 'text-warn' : 'text-ink-soft'}`}
+                class={`mt-0.5 font-bold ${s.ok || s.enabled ? 'text-gold-text' : 'text-ink-soft'}`}
                 aria-hidden="true"
               >
                 {s.ok ? '✓' : s.enabled ? '!' : '–'}
               </span>
               <span>
-                <a href={s.homepage} target="_blank" rel="noopener" class="-my-1 inline-block py-1 font-semibold">
+                <a href={s.homepage} target="_blank" rel="noopener" class="-my-1 inline-block py-1 font-semibold text-ink no-underline hover:text-ink hover:underline">
                   {s.name}
                 </a>
                 <span class="text-ink-soft">
@@ -74,7 +74,7 @@ const googleAdd = (path: string) =>
                   · {t.eventCount(s.event_count)}
                   {s.ok && s.last_success_at && <span> · {t.updated(formatSyncTime(s.last_success_at, status.last_synced_at, lang))}</span>}
                   {!s.ok && s.enabled && (
-                    <span class="text-warn">
+                    <span class="font-semibold text-gold-text">
                       {' '}
                       · {t.stale(formatTimestamp(s.last_success_at, lang))}
                     </span>
@@ -86,9 +86,7 @@ const googleAdd = (path: string) =>
           ))
         }
       </ul>
-      <p class="mt-6 text-xs text-ink-soft">
-        {t.independent}
-      </p>
     </section>
   </div>
+  <p class="column mt-4 text-center text-xs text-balance text-ink-mute">{t.independent}</p>
 </footer>

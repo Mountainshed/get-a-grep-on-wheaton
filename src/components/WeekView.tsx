@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { addDays, dateTile, endKey, formatDailyHours, formatDayLong, formatDayShort } from '../lib/time';
 import { eventsOnDay, startCounts, weekDays } from '../lib/view';
-import EventCard, { EventLink, useContentLang } from './EventCard';
+import EventCard, { EventLink, useContentLang, type SelectEvent } from './EventCard';
 import { useLang, useT } from '../i18n/react';
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
   onDayChange: (day: string) => void;
   selectedId: string | null;
   /** Open an event's details. */
-  onSelect: (id: string) => void;
+  onSelect: SelectEvent;
   savedIds: Set<string>;
   onToggleSave: (id: string) => void;
 }
@@ -83,8 +83,8 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
               onClick={() => onDayChange(d)}
               className={`flex min-h-13 flex-col items-center justify-center rounded-lg border px-0.5 py-1 leading-tight ${
                 picked
-                  ? 'border-civic bg-civic text-on-civic'
-                  : 'border-line bg-card text-ink hover:border-ink'
+                  ? 'border-brand bg-brand text-on-brand'
+                  : 'border-line bg-card text-ink hover:border-line-strong'
               }`}
             >
               {/* Screen readers hear "Tuesday, December 8, 16 events"; the tile shows "TUE 8 16". */}
@@ -106,20 +106,20 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
       </div>
       <p className="mt-1 text-xs text-ink-soft">{t.countsHint}</p>
 
-      <h3 className="mt-3 text-sm font-bold" aria-live="polite">
+      <h3 className="mt-4 font-semibold tracking-tight" aria-live="polite">
         {shown === todayKey ? `${ui.explorer.today} · ` : ''}
         {formatDayLong(shown, lang)}
-        <span className="ml-2 font-mono text-xs font-semibold text-ink-soft">
+        <span className="ml-2 text-[0.8125rem] font-normal text-ink-mute">
           {starting.length} {t.events(starting.length)}
         </span>
       </h3>
 
       {starting.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-dashed border-line-strong bg-card p-5 text-ink-soft">
+        <p className="surface mt-2 border-dashed p-5 text-ink-soft">
           {t.empty}
         </p>
       ) : (
-        <ul className="event-rows mt-1.5">
+        <ul className="event-list mt-2">
           {starting.map((event) => (
             <li key={event.id}>
               <EventCard
@@ -135,9 +135,9 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
       )}
 
       {running.length > 0 && (
-        <details className="mt-3 rounded-lg border border-line bg-card">
+        <details className="surface mt-3">
           <summary className="cursor-pointer px-3 py-2 text-sm font-bold">
-            {t.alsoRunning} <span className="font-mono text-sm font-semibold text-ink-soft">({running.length})</span>
+            {t.alsoRunning} <span className="font-normal text-ink-soft">({running.length})</span>
           </summary>
           <ul className="divide-y divide-line border-t border-line">
             {running.map((event) => (
@@ -145,7 +145,7 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
                 <span lang={contentLang}>
                   <EventLink event={event} onSelect={onSelect} selected={event.id === selectedId} className="font-semibold" />
                 </span>
-                <span className="font-mono text-xs text-ink-soft">
+                <span className="text-xs text-ink-soft">
                   {[t.through(formatDayShort(endKey(event), lang)), formatDailyHours(event, lang)].filter(Boolean).join(' · ')}
                 </span>
               </li>

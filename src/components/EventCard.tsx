@@ -1,8 +1,8 @@
-import { CalendarPlus, ExternalLink, Heart, Star } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarPlus, Heart, Star } from 'lucide-react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { ClientEvent } from '../lib/data';
-import { highlight } from '../lib/filters';
-import { dateTile, endKey, formatDailyHours, formatDayShort, formatWhen, startKey } from '../lib/time';
+import { highlight, matchSnippet } from '../lib/filters';
+import { endKey, formatDailyHours, formatDayShort, formatWhen, isMultiDay } from '../lib/time';
 import { useLang, useT } from '../i18n/react';
 import type { Category } from '../lib/event';
 
@@ -28,7 +28,7 @@ export function CategoryTag({ category }: { category: string }) {
   const t = useT();
   return (
     <span
-      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${CATEGORY_STYLES[category] ?? 'border-line bg-paper text-ink-soft'}`}
+      className={`rounded border px-1.5 text-xs leading-5 font-medium ${CATEGORY_STYLES[category] ?? 'border-line bg-paper text-ink-soft'}`}
     >
       {t.categories[category as Category] ?? category}
     </span>
@@ -38,8 +38,8 @@ export function CategoryTag({ category }: { category: string }) {
 export function ChamberBadge() {
   const t = useT();
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-chamber-strong px-2.5 py-0.5 text-xs font-bold text-[#16120f]">
-      <Star aria-hidden="true" size={12} strokeWidth={2.5} /> {t.card.chamber}
+    <span className="inline-flex items-center gap-1 rounded bg-chamber-strong px-1.5 text-xs leading-5 font-bold text-[#16120f]">
+      <Star aria-hidden="true" size={11} strokeWidth={2.5} /> {t.card.chamber}
     </span>
   );
 }
@@ -50,20 +50,21 @@ export function SaveButton({
   saved,
   onToggle,
   label,
-  className = 'btn btn-sm btn-ghost',
+  className,
 }: {
   event: Pick<ClientEvent, 'id' | 'title'>;
   saved: boolean;
   onToggle: (id: string) => void;
+  /** Visible text beside the heart. Without it the button is just the heart. */
   label?: string;
   className?: string;
 }) {
   const t = useT();
   const contentLang = useContentLang();
   return (
-    <button type="button" className={className} aria-pressed={saved} onClick={() => onToggle(event.id)}>
-      <Heart aria-hidden="true" size={16} fill={saved ? 'currentColor' : 'none'} />
-      {label ?? t.card.save}
+    <button type="button" className={className ?? 'icon-btn'} aria-pressed={saved} onClick={() => onToggle(event.id)}>
+      <Heart aria-hidden="true" size={label ? 16 : 18} fill={saved ? 'currentColor' : 'none'} />
+      {label ?? <span className="sr-only">{t.card.save}</span>}
       <span className="sr-only">
         {' '}
         “<span lang={contentLang}>{event.title}</span>”
@@ -72,40 +73,63 @@ export function SaveButton({
   );
 }
 
-/** Calendar-style date: "SAT / 12 / DEC", or "THRU / 25 / DEC" for events already under way. */
-export function DateTile({ event, ongoing = false }: { event: ClientEvent; ongoing?: boolean }) {
-  const lang = useLang();
-  const t = useT();
-  const tile = dateTile(ongoing ? endKey(event) : startKey(event), lang);
+/**
+ * An event's title, opening its details. It's a real link (to the page with
+ * the event open), so opening it in a new tab works too.
+ */
+export function EventLink({
+  event,
+  selected,
+  onSelect,
+  className = '',
+  children,
+}: {
+  event: Pick<ClientEvent, 'id' | 'title'>;
+  selected: boolean;
+  onSelect: (id: string) => void;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div
-      aria-hidden="true"
-      className="flex w-12 shrink-0 flex-col items-center self-start rounded-lg bg-civic-soft py-1.5 leading-none text-civic-dark"
+    <a
+      href={`?event=${event.id}`}
+      data-event-button={event.id}
+      aria-expanded={selected}
+      aria-controls={selected ? 'event-detail' : undefined}
+      onClick={(e: MouseEvent) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onSelect(event.id);
+      }}
+      className={`text-ink no-underline underline-offset-4 hover:text-civic hover:underline ${className}`}
     >
-      <span className="text-[0.65rem] font-semibold tracking-wide">{ongoing ? t.chamber.thru : tile.weekday}</span>
-      <span className="mt-0.5 text-xl font-bold">{tile.day}</span>
-      <span className="mt-0.5 text-[0.65rem] font-semibold tracking-wide">{tile.month}</span>
-    </div>
+      {children ?? event.title}
+    </a>
   );
 }
 
 interface Props {
   event: ClientEvent;
-  terms: string[];
+  terms?: string[];
+  /** Began on an earlier day: show when it ends instead of when it starts. */
   ongoing?: boolean;
-  /** This event is open in the details panel. */
+  /** This event's details are open. */
   selected?: boolean;
-  /** Desktop: the title opens the details panel instead of the source page. */
-  onSelect?: (id: string) => void;
+  onSelect: (id: string) => void;
   saved?: boolean;
-  onToggleSave?: (id: string) => void;
+  onToggleSave: (id: string) => void;
   /** Today (YYYY-MM-DD, Eastern): runs of days show "Closed today" on their closed days. */
   todayKey?: string;
 }
 
+/**
+ * One event as a slim row: time, title, place. The day is in the heading
+ * above the row; the address, description, tags and links are in the details,
+ * which open from anywhere on the row.
+ */
 export default function EventCard({
   event,
-  terms,
+  terms = [],
   ongoing = false,
   selected = false,
   onSelect,
@@ -113,106 +137,69 @@ export default function EventCard({
   onToggleSave,
   todayKey,
 }: Props) {
-  const [expanded, setExpanded] = useState(false);
   const lang = useLang();
   const t = useT();
   const contentLang = useContentLang();
   const where = [event.venue_name, event.town !== 'Nearby' ? event.town : null].filter(Boolean).join(' · ');
-  const longDescription = event.description.length > 160;
   const titleId = `event-${event.id}`;
   const hours = formatDailyHours(event, lang);
-  const when = ongoing
+  const longWhen = ongoing || isMultiDay(event);
+  // The day heading already gives the start, so a run of days only needs its end.
+  const when = longWhen
     ? [t.chamber.through(formatDayShort(endKey(event), lang)), hours].filter(Boolean).join(' · ')
     : formatWhen(event, lang);
   const closedToday = todayKey !== undefined && (event.closed_dates ?? []).includes(todayKey);
+  // Searching can match words in the description, which the row doesn't show: show that bit of it.
+  const snippet = matchSnippet(event.description, `${event.title} ${where}`, terms);
 
   return (
     <article
       aria-labelledby={titleId}
-      className={`grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-xl border bg-card p-4 shadow-card sm:gap-x-4 ${
-        event.is_chamber_event ? 'border-chamber-strong border-l-4' : 'border-line'
-      } ${selected ? 'outline-3 outline-offset-2 outline-civic' : ''}`}
+      className={`event-row relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 py-1.5 pr-1 pl-3 @lg:grid-cols-[8.75rem_minmax(0,1fr)_auto] @lg:gap-x-4 ${
+        event.is_chamber_event ? 'is-chamber' : ''
+      } ${selected ? 'is-selected' : ''}`}
     >
-      <DateTile event={event} ongoing={ongoing} />
+      {/* Wide rows have a time column; narrow ones put the time before the place. */}
+      <p className="hidden text-[0.8125rem] leading-snug font-semibold text-civic @lg:block">{when}</p>
 
       <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="font-semibold text-civic">{when}</span>
-          {closedToday && (
-            <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs font-semibold text-ink">
-              {t.card.closedToday}
+        <h3 id={titleId} lang={contentLang} className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere]">
+          <EventLink event={event} selected={selected} onSelect={onSelect} className="after:absolute after:inset-0 after:content-['']">
+            <Highlighted text={event.title} terms={terms} />
+          </EventLink>
+        </h3>
+        <p className={`mt-px flex items-center gap-x-1.5 text-[0.8125rem] leading-snug text-ink-soft ${longWhen ? 'flex-wrap @lg:flex-nowrap' : ''}`}>
+          <span className={`font-semibold text-civic @lg:hidden ${longWhen ? '' : 'shrink-0'}`}>{when}</span>
+          {where && (
+            <span lang={contentLang} className="min-w-0 truncate">
+              <Highlighted text={where} terms={terms} />
             </span>
           )}
-          {event.is_chamber_event && <ChamberBadge />}
-        </p>
-
-        <h3 id={titleId} lang={contentLang} className="mt-0.5 text-lg leading-snug font-semibold [overflow-wrap:anywhere]">
-          {onSelect ? (
-            <button
-              type="button"
-              data-event-button={event.id}
-              aria-expanded={selected}
-              aria-controls={selected ? 'event-detail' : undefined}
-              onClick={() => onSelect(event.id)}
-              className="text-left text-ink underline-offset-4 hover:text-civic hover:underline"
-            >
-              <Highlighted text={event.title} terms={terms} />
-            </button>
-          ) : (
-            <a href={event.source_url} target="_blank" rel="noopener" className="text-ink hover:text-civic">
-              <Highlighted text={event.title} terms={terms} />
-            </a>
+          {event.is_chamber_event && (
+            <span className="shrink-0">
+              <ChamberBadge />
+            </span>
           )}
-        </h3>
-
-        {(where || event.address) && (
-          <p lang={contentLang} className="mt-0.5 text-sm text-ink-soft [overflow-wrap:anywhere]">
-            {where && <Highlighted text={where} terms={terms} />}
-            {event.address && <span className="block">{event.address}</span>}
+          {closedToday && <span className="shrink-0 rounded border border-line-strong px-1.5 text-xs font-semibold text-ink">{t.card.closedToday}</span>}
+          {event.categories.includes('Free') && <span className="shrink-0 text-xs font-semibold text-ok">{t.categories.Free}</span>}
+        </p>
+        {snippet && (
+          <p lang={contentLang} className="mt-px truncate text-[0.8125rem] leading-snug text-ink-soft">
+            <Highlighted text={snippet} terms={terms} />
           </p>
         )}
-
-        {event.description && (
-          <div className="mt-2 text-[0.94rem] text-ink">
-            <p lang={contentLang} className={`whitespace-pre-line [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-2'}`}>
-              <Highlighted text={event.description} terms={terms} />
-            </p>
-            {longDescription && (
-              <button
-                type="button"
-                className="-my-1.5 inline-block py-1.5 pr-3 text-sm font-semibold text-civic underline underline-offset-2"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((v) => !v)}
-              >
-                {expanded ? t.card.showLess : t.card.readMore}
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {event.categories.map((c) => (
-            <CategoryTag key={c} category={c} />
-          ))}
-          <span className="text-xs text-ink-soft">{t.card.via(event.source_name)}</span>
-        </div>
       </div>
 
-      {/* Actions: their own full-width row on narrow cards, under the text on wider ones. */}
-      <div className="col-span-2 mt-2 -mr-2 -mb-1.5 flex flex-wrap justify-end gap-0.5 @lg:col-span-1 @lg:col-start-2">
-        {onToggleSave && <SaveButton event={event} saved={saved} onToggle={onToggleSave} />}
-        <a className="btn btn-sm btn-ghost" href={`/ics/${event.id}.ics`} aria-label={t.card.addToCalendarLabel(event.title)}>
-          <CalendarPlus aria-hidden="true" size={16} /> {t.card.calendar}
-        </a>
+      <div className="relative z-[1] flex">
         <a
-          className="btn btn-sm btn-ghost"
-          href={event.source_url}
-          target="_blank"
-          rel="noopener"
-          aria-label={t.card.eventPageLabel(event.title, event.source_name)}
+          className="icon-btn hidden @lg:inline-flex"
+          href={`/ics/${event.id}.ics`}
+          aria-label={t.card.addToCalendarLabel(event.title)}
+          title={t.detail.addToCalendar}
         >
-          <ExternalLink aria-hidden="true" size={16} /> {t.card.eventPage}
+          <CalendarPlus aria-hidden="true" size={18} />
         </a>
+        <SaveButton event={event} saved={saved} onToggle={onToggleSave} />
       </div>
     </article>
   );

@@ -209,7 +209,9 @@ week view, the numbers ignore the time filter, and each day's number counts the
 events that start that day; runs of days are listed below it under *Also
 running this day*.
 
-On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get the stacked single-column layout.
+On screens 1024px and wider the page uses three columns: filters, events, and the Chamber Spotlight (replaced by an event's details when one is opened). Phones and tablets get one column: the events first, then the Chamber and new-resident panels, with an event's details in a panel that slides up.
+
+Each event is one slim row (time, title, place) under its day's heading; tapping it opens the address, description, tags and links. `tests/a11y/layout.pw.ts` checks how many rows fit on common screens.
 
 ### Install as an app
 

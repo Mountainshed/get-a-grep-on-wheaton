@@ -27,7 +27,7 @@ export function mapUrl(event: Pick<ClientEvent, 'address' | 'venue_name' | 'town
   return place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
 }
 
-/** The full details of one event: the right-hand panel on desktop. */
+/** The full details of one event: the right-hand panel on desktop, a panel that slides up on phones. */
 export default function EventDetail({ event, onClose, saved, onToggleSave, ended = false, todayKey }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState('');
@@ -71,7 +71,7 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
           onClose();
         }
       }}
-      className={`rounded-2xl border bg-card p-5 shadow-card ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
+      className={`rounded-xl border bg-card p-4 ${event.is_chamber_event ? 'border-2 border-chamber-strong' : 'border-line'}`}
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-bold tracking-wider text-ink-soft uppercase">{t.heading}</p>
@@ -98,11 +98,11 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
         </div>
       )}
 
-      <h2 id="event-detail-title" lang={contentLang} ref={headingRef} tabIndex={-1} className="mt-2 text-2xl leading-tight font-bold tracking-tight outline-none">
+      <h2 id="event-detail-title" lang={contentLang} ref={headingRef} tabIndex={-1} className="mt-1 text-xl leading-tight font-bold tracking-tight outline-none">
         {event.title}
       </h2>
 
-      <dl className="mt-4 space-y-3 text-sm">
+      <dl className="mt-3 space-y-2 text-sm">
         <div>
           <dt className="font-bold">{t.when}</dt>
           <dd className="text-ink-soft">
@@ -153,8 +153,8 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
       </dl>
 
       {event.description && (
-        <div className="mt-4 border-t border-line pt-4">
-          <p lang={contentLang} className="text-[0.95rem] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+        <div className="mt-3 border-t border-line pt-3">
+          <p lang={contentLang} className="text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
             {event.description}
           </p>
           {truncated && <p className="mt-2 text-sm text-ink-soft">{t.truncated}</p>}
@@ -162,13 +162,13 @@ export default function EventDetail({ event, onClose, saved, onToggleSave, ended
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {event.categories.map((c) => (
           <CategoryTag key={c} category={c} />
         ))}
       </div>
 
-      <div className="mt-5 grid gap-2">
+      <div className="mt-4 grid gap-2">
         {!ended && (
           <>
             <a className="btn btn-primary" href={`/ics/${event.id}.ics`}>

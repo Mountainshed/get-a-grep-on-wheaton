@@ -344,6 +344,23 @@ export function highlight(text: string, terms: string[]): Array<{ text: string; 
   return runs;
 }
 
+/**
+ * The part of a description that matches the search, for results whose title
+ * and place don't show why they matched. Null when there's nothing to add.
+ */
+export function matchSnippet(description: string, shown: string, terms: string[]): string | null {
+  const usable = terms.filter((t) => t.length >= 2 && !fold(shown).includes(t));
+  if (!usable.length) return null;
+  const text = description.replace(/\s+/g, ' ');
+  const folded = fold(text);
+  if (folded.length !== text.length) return null;
+  const first = Math.min(...usable.map((t) => folded.indexOf(t)).filter((i) => i !== -1));
+  if (!Number.isFinite(first)) return null;
+  if (first <= 30) return text.slice(0, 160);
+  const start = text.lastIndexOf(' ', first - 20) + 1;
+  return `…${text.slice(start, start + 160)}`;
+}
+
 /** One-tap presets shown above the results. */
 export interface QuickPick {
   id: string;

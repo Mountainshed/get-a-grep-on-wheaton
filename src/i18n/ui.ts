@@ -134,15 +134,9 @@ const en = {
   },
   card: {
     chamber: 'Chamber',
-    readMore: 'Read more',
-    showLess: 'Show less',
-    via: (source: string) => `via ${source}`,
     save: 'Save',
-    calendar: 'Calendar',
-    eventPage: 'Event page',
     closedToday: 'Closed today',
     addToCalendarLabel: (title: string) => `Add “${title}” to your calendar`,
-    eventPageLabel: (title: string, source: string) => `Event page for “${title}” on ${source} (opens in a new tab)`,
   },
   detail: {
     heading: 'Event details',
@@ -328,16 +322,9 @@ const es: Dictionary = {
   },
   card: {
     chamber: 'Cámara',
-    readMore: 'Leer más',
-    showLess: 'Leer menos',
-    via: (source: string) => `vía ${source}`,
     save: 'Guardar',
-    calendar: 'Calendario',
-    eventPage: 'Página',
     closedToday: 'Cerrado hoy',
     addToCalendarLabel: (title: string) => `Agregar “${title}” a su calendario`,
-    eventPageLabel: (title: string, source: string) =>
-      `Página del evento “${title}” en ${source} (se abre en una pestaña nueva)`,
   },
   detail: {
     heading: 'Detalles del evento',

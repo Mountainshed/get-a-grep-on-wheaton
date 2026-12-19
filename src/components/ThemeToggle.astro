@@ -20,11 +20,11 @@ const { lang = 'en' } = Astro.props;
   role="switch"
   aria-checked="false"
   data-theme-toggle
-  class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-white/60 px-3 text-sm font-semibold text-white hover:bg-white/10"
+  class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold text-white hover:bg-white/10 sm:min-h-8 sm:border sm:border-white/60 sm:px-3"
 >
-  <span aria-hidden="true" class="theme-icon-moon"><Moon size={16} /></span>
-  <span aria-hidden="true" class="theme-icon-sun"><Sun size={16} /></span>
-  <span>{UI[lang].theme.darkMode}</span>
+  <span aria-hidden="true" class="theme-icon-moon"><Moon size={18} /></span>
+  <span aria-hidden="true" class="theme-icon-sun"><Sun size={18} /></span>
+  <span class="sr-only sm:not-sr-only">{UI[lang].theme.darkMode}</span>
   <span aria-hidden="true" class="theme-track">
     <span class="theme-thumb"></span>
   </span>
@@ -39,6 +39,12 @@ const { lang = 'en' } = Astro.props;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.25);
     transition: background-color 0.15s;
+  }
+  /* Phones show just the moon or sun. */
+  @media (max-width: 39.99rem) {
+    .theme-track {
+      display: none;
+    }
   }
   .theme-thumb {
     position: absolute;

@@ -8,7 +8,7 @@ import type { GrepEvent } from '../../src/lib/event.ts';
 import { ZONE, parseClosedDates, parseOpeningTime, parseShowtimes } from '../../scripts/lib/dates.ts';
 import { dedupeRuns } from '../../scripts/lib/dedupe.ts';
 import { ageHints } from '../../scripts/sources/platforms/mncppc-parks.ts';
-import { DEFAULT_FILTERS, MAX_QUERY_LENGTH, filterEvents, parseFilters } from '../../src/lib/filters.ts';
+import { DEFAULT_FILTERS, MAX_QUERY_LENGTH, filterEvents, matchSnippet, parseFilters } from '../../src/lib/filters.ts';
 import { buildEventIcs } from '../../src/lib/ics.ts';
 import {
   formatClosedDates,
@@ -257,5 +257,15 @@ describe('QA-011: plurals', () => {
     expect(UI.es.explorer.tabBadge(1)).toBe(' evento');
     expect(UI.es.explorer.activeSuffix(1)).toBe(' filtro activo');
     expect(UI.es.explorer.activeSuffix(2)).toBe(' filtros activos');
+  });
+});
+
+describe('search results show why they matched', () => {
+  const description = 'A gentle class for every level, held in the garden.\nInstructor: Tanory Ateek. Bring a mat.';
+  it('quotes the description only when the title and place do not have the word', () => {
+    expect(matchSnippet(description, 'Yoga · Wheaton', ['instructor'])).toBe('…held in the garden. Instructor: Tanory Ateek. Bring a mat.');
+    expect(matchSnippet(description, 'Yoga · Wheaton', ['yoga'])).toBeNull();
+    expect(matchSnippet(description, 'Yoga · Wheaton', ['skating'])).toBeNull();
+    expect(matchSnippet(description, 'Yoga · Wheaton', [])).toBeNull();
   });
 });

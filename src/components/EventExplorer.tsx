@@ -1,5 +1,5 @@
 import { CalendarDays, CalendarPlus, Compass, Heart, List, Search, Share2, SlidersHorizontal, Star, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { CATEGORIES, type Category, type Town } from '../lib/event';
 import {
@@ -270,18 +270,30 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     if (view.event && !selected && (loaded || loadError)) setView((v) => ({ ...v, event: null }));
   }, [view.event, selected, loaded, loadError]);
 
+  const closing = useRef(false);
   const closeEvent = useCallback(() => {
-    const id = view.event;
+    // Esc can reach this twice (the panel's own key handler and the dialog's): step back only once.
+    if (closing.current) return;
+    closing.current = true;
     // Opened from this page: step back, so Back afterwards doesn't reopen it.
     // Opened from a shared link: there's no entry of ours to go back to.
     if ((window.history.state as HistoryMark | null)?.grep === 'event') window.history.back();
     else setView((v) => ({ ...v, event: null }));
-    // Return focus to the event the panel was opened from.
-    window.requestAnimationFrame(() => {
-      const trigger = id ? document.querySelector<HTMLElement>(`[data-event-button="${CSS.escape(id)}"]`) : null;
-      (trigger ?? searchRef.current)?.focus();
-    });
-  }, [view.event]);
+  }, []);
+
+  // However the details were closed (button, Esc, Back), return focus to the event they were opened from.
+  const openedId = useRef<string | null>(null);
+  useEffect(() => {
+    closing.current = false;
+    if (selected) {
+      openedId.current = selected.id;
+    } else if (openedId.current) {
+      document
+        .querySelector<HTMLElement>(`[data-event-button="${CSS.escape(openedId.current)}"]`)
+        ?.focus({ preventScroll: true });
+      openedId.current = null;
+    }
+  }, [selected]);
 
   const selectEvent = useCallback(
     (id: string) => {
@@ -293,7 +305,6 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     [view.event, closeEvent],
   );
 
-  const onSelect = isDesktop ? selectEvent : undefined;
   const weekMode = view.view === 'week';
   const savedMode = view.view === 'saved';
   const setMode = (mode: ViewMode) => {
@@ -362,13 +373,13 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   const activeFilterCount = filters.towns.length + filters.categories.length + filters.sources.length + (filters.chamber ? 1 : 0);
 
   const searchBar = (
-    <div className="explorer-search sticky top-0 z-20 -mx-4 bg-paper/95 px-4 pt-3 pb-2 backdrop-blur lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+    <div className="explorer-search sticky top-0 z-20 -mx-3 bg-paper px-3 pt-2 pb-1 sm:-mx-4 sm:px-4 lg:static lg:m-0 lg:p-0">
       <form role="search" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor="grep" className="sr-only lg:not-sr-only lg:mb-1.5 lg:block lg:text-sm lg:font-semibold">
+        <label htmlFor="grep" className="sr-only">
           {t.searchLabel}
         </label>
-        <div className="flex items-center rounded-xl border border-line-strong bg-card shadow-card focus-within:border-civic focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-civic/40">
-          <Search aria-hidden="true" size={19} className="ml-3.5 shrink-0 text-ink-soft" />
+        <div className="flex h-10 items-center rounded-lg border border-line-strong bg-card focus-within:border-civic focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-civic/40">
+          <Search aria-hidden="true" size={17} className="ml-3 shrink-0 text-ink-soft" />
           <input
             ref={searchRef}
             id="grep"
@@ -387,26 +398,23 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 update({ q: '' });
               }
             }}
-            className="min-w-0 flex-1 bg-transparent px-2.5 py-3 text-base text-ink outline-none placeholder:text-ink-soft"
+            className="min-w-0 flex-1 bg-transparent px-2 text-base text-ink outline-none lg:text-sm placeholder:text-ink-soft"
           />
           {filters.q && (
             <button
               type="button"
               onClick={() => update({ q: '' })}
-              className="mr-1.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-civic-soft hover:text-ink"
+              className="mr-0.5 inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-civic-soft hover:text-ink"
             >
               <X aria-hidden="true" size={18} />
               <span className="sr-only">{t.clearSearch}</span>
             </button>
           )}
         </div>
-        <p className="mt-1.5 hidden text-xs text-ink-soft lg:block">
-          <SearchTip lang={lang} />
-        </p>
       </form>
 
       {/* Quick picks. Phones also get the Filters button (the full list opens in a panel) and the Chamber toggle. */}
-      <div role="group" aria-label={t.quickPicks} className={`scroll-row mt-2.5 ${savedMode ? 'hidden' : ''}`}>
+      <div role="group" aria-label={t.quickPicks} className={`scroll-row mt-1.5 ${savedMode ? 'hidden' : ''}`}>
         <button type="button" className="chip lg:hidden" aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>
           <SlidersHorizontal aria-hidden="true" size={15} /> {t.filters}
           {activeFilterCount > 0 && (
@@ -447,7 +455,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
           type="button"
           aria-pressed={filters.chamber}
           onClick={() => update({ chamber: !filters.chamber })}
-          className={`inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-sm font-semibold ${
+          className={`inline-flex min-h-8 w-full items-center justify-between gap-2 rounded-lg border px-2.5 text-[0.8125rem] font-semibold ${
             filters.chamber
               ? 'border-chamber-strong bg-chamber-strong text-[#111418]'
               : 'border-chamber-strong bg-chamber-bg text-chamber hover:bg-chamber-hover'
@@ -518,7 +526,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
   // Desktop: the sticky left sidebar.
   const sidebar = (
-    <div className="explorer-side hidden space-y-5 lg:block" aria-label={t.filters} role="group">
+    <div className="explorer-side hidden space-y-3 lg:block" aria-label={t.filters} role="group">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-xs font-semibold tracking-wider text-ink-soft uppercase">{t.filters}</h2>
         {!isDefault(filters) && (
@@ -532,6 +540,9 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         )}
       </div>
       {filterControls}
+      <p className="border-t border-line pt-3 text-xs text-ink-soft">
+        <SearchTip lang={lang} />
+      </p>
     </div>
   );
 
@@ -548,7 +559,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     >
       {sheetOpen && (
         <div className="flex max-h-[88dvh] flex-col">
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <div className="flex items-center justify-between border-b border-line px-4 py-1.5">
             <h2 id="filters-sheet-title" className="text-lg font-bold">
               {t.filters}
             </h2>
@@ -560,7 +571,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
               <X aria-hidden="true" size={18} /> {t.close}
             </button>
           </div>
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
             {filterControls}
             <p className="border-t border-line pt-4 text-sm text-ink-soft">
               <SearchTip lang={lang} />
@@ -585,16 +596,16 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   );
 
   const renderGroups = (list: Group[]) => (
-    <div className="mt-4 space-y-8">
+    <div className="mt-1 space-y-3 lg:space-y-4">
       {list.map((group) => (
         <section key={group.key} aria-labelledby={`day-${group.key}`}>
           <h3
             id={`day-${group.key}`}
-            className="mb-3 text-base font-bold tracking-tight lg:sticky lg:top-0 lg:z-10 lg:-mx-1 lg:bg-paper/95 lg:px-1 lg:py-2 lg:backdrop-blur"
+            className="sticky top-(--list-top) z-10 -mx-1 bg-paper px-1 py-1.5 text-sm font-bold tracking-tight lg:top-0"
           >
             {group.label}
           </h3>
-          <div className="space-y-3">
+          <div className="event-rows">
             {group.events.map((event) => (
               <EventCard
                 key={event.id}
@@ -603,7 +614,7 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 ongoing={group.ongoing}
                 todayKey={todayKey}
                 selected={event.id === view.event}
-                onSelect={onSelect}
+                onSelect={selectEvent}
                 saved={savedSet.has(event.id)}
                 onToggleSave={toggleSave}
               />
@@ -640,8 +651,8 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
 
   const savedGroups = useMemo(() => groupByDay(savedResults, todayKey, lang), [savedResults, todayKey, lang]);
   const savedView = (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-civic-soft px-4 py-3 text-sm">
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg bg-civic-soft px-3 py-2 text-[0.8125rem]">
         <p>{t.saved.note}</p>
         {savedResults.length > 0 && (
           <button type="button" className="btn btn-sm btn-primary" onClick={downloadSaved}>
@@ -711,14 +722,14 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
                 type="button"
                 aria-current={current ? 'true' : undefined}
                 onClick={() => goTo(target)}
-                className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+                className={`relative flex min-h-12 w-full flex-col items-center justify-center text-[0.6875rem] leading-4 font-semibold ${
                   current ? 'text-civic' : 'text-ink-soft hover:text-ink'
                 }`}
               >
-                <Icon aria-hidden="true" size={22} strokeWidth={current ? 2.4 : 2} />
+                <Icon aria-hidden="true" size={20} strokeWidth={current ? 2.4 : 2} />
                 {label}
                 {target === 'saved' && savedResults.length > 0 && (
-                  <span className="absolute top-1.5 left-1/2 ml-2">
+                  <span className="absolute top-0.5 left-1/2 ml-2">
                     <span className="sr-only">, </span>
                     {savedBadge}
                     <span className="sr-only">{t.tabBadge(savedResults.length)}</span>
@@ -732,9 +743,26 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
     </nav>
   );
 
+  const detail = selected && (
+    <EventDetail
+      event={selected}
+      onClose={closeEvent}
+      saved={savedSet.has(selected.id)}
+      onToggleSave={toggleSave}
+      ended={selectedEnded}
+      todayKey={todayKey}
+    />
+  );
+
   return (
     <LangProvider value={lang}>
-    <section id="events" aria-labelledby="events-heading" className="explorer scroll-mt-4">
+    <section
+      id="events"
+      aria-labelledby="events-heading"
+      className="explorer scroll-mt-2"
+      // Day headings stick just below the phone search bar, which has no chips in the saved view.
+      style={{ '--list-top': savedMode ? '3.2rem' : '5.8rem' } as CSSProperties}
+    >
       <h2 id="events-heading" className="sr-only">
         {t.heading}
       </h2>
@@ -743,25 +771,19 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
       {sidebar}
       {sheet}
 
-      {/* Event details: the right-hand column on desktop, above the results on smaller screens. */}
-      {selected && (
-        <div className="explorer-right">
-          <EventDetail
-            event={selected}
-            onClose={closeEvent}
-            saved={savedSet.has(selected.id)}
-            onToggleSave={toggleSave}
-            ended={selectedEnded}
-            todayKey={todayKey}
-          />
-        </div>
+      {/* Event details: the right-hand column on desktop, a panel that slides up on smaller screens. */}
+      {selected && isDesktop && <div className="explorer-right">{detail}</div>}
+      {selected && !isDesktop && (
+        <DetailSheet eventId={selected.id} onClose={closeEvent}>
+          {detail}
+        </DetailSheet>
       )}
 
       <div className="explorer-main @container min-w-0">
         {/* Result summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 lg:border-t lg:pt-3">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p aria-live="polite" className="text-sm text-ink-soft">
-            <strong className="text-base font-bold text-ink">{shownCountFor}</strong>{' '}
+            <strong className="font-bold text-ink">{shownCountFor}</strong>{' '}
             {t.count(shownCountFor, savedMode ? 'saved' : isDefault(filters) ? 'all' : 'match')}
             {!loaded && !loadError && <span>{t.loading}</span>}
             {loadError && <span className="text-warn">{t.offline(events.length)}</span>}
@@ -796,14 +818,14 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
         </div>
 
         {weekMode ? (
-          <div className="mt-4">
+          <div className="mt-2">
             <WeekView
               events={weekResults}
               todayKey={todayKey}
               day={view.day ?? todayKey}
               onDayChange={(day) => setView((v) => ({ ...v, day }))}
               selectedId={view.event}
-              onSelect={onSelect}
+              onSelect={selectEvent}
               savedIds={savedSet}
               onToggleSave={toggleSave}
             />
@@ -829,6 +851,35 @@ export default function EventExplorer({ initialEvents, total, dataUrl, sources, 
   );
 }
 
+/** Phones and tablets: event details in a panel that slides up over the list. */
+function DetailSheet({ eventId, onClose, children }: { eventId: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    document.getElementById('event-detail-title')?.focus();
+  }, [eventId]);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="event-detail-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="sheet mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-xl overscroll-contain rounded-t-2xl bg-card p-0 pb-[env(safe-area-inset-bottom)] text-ink backdrop:bg-black/45 lg:hidden"
+    >
+      {children}
+    </dialog>
+  );
+}
+
 function SearchTip({ lang }: { lang: Lang }) {
   const [before, after] = UI[lang].explorer.tip;
   return (
@@ -843,7 +894,7 @@ function SearchTip({ lang }: { lang: Lang }) {
 function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label}>
-      <p className="mb-1.5 text-xs font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
+      <p className="mb-1 text-xs font-semibold tracking-wider text-ink-soft uppercase">{label}</p>
       <div className="scroll-row">{children}</div>
     </div>
   );

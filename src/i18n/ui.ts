@@ -108,7 +108,12 @@ const en = {
     rows: { chamber: 'Chamber', when: 'When', town: 'Town', category: 'Category', source: 'Source' },
     noMatchTitle: 'No events match.',
     noMatchBody: 'Try removing a filter or searching for something broader.',
-    showMore: (left: number) => `Show more events (${left} remaining)`,
+    showMoreDays: (left: number) => `Show more days (${left} remaining)`,
+    expandAll: 'Expand all',
+    collapseAll: 'Collapse all',
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
+    parts: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', allDay: 'All day' },
     count: (n: number, mode: 'all' | 'match' | 'saved') =>
       mode === 'saved'
         ? plural(n, 'saved event', 'saved events')
@@ -298,7 +303,12 @@ const es: Dictionary = {
     rows: { chamber: 'Cámara', when: 'Cuándo', town: 'Localidad', category: 'Categoría', source: 'Fuente' },
     noMatchTitle: 'Ningún evento coincide.',
     noMatchBody: 'Quite un filtro o busque algo más general.',
-    showMore: (left: number) => `Ver más eventos (quedan ${left})`,
+    showMoreDays: (left: number) => `Ver más días (quedan ${left})`,
+    expandAll: 'Abrir todo',
+    collapseAll: 'Cerrar todo',
+    previousDay: 'Día anterior',
+    nextDay: 'Día siguiente',
+    parts: { morning: 'Por la mañana', afternoon: 'Por la tarde', evening: 'Por la noche', allDay: 'Todo el día' },
     count: (n: number, mode: 'all' | 'match' | 'saved') =>
       mode === 'saved'
         ? plural(n, 'evento guardado', 'eventos guardados')

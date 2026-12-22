@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, ChevronDown, Compass, Heart, List, Plus, Search, Share2, Star, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, CalendarPlus, ChevronsDownUp, ChevronsUpDown, Compass, Heart, List, Plus, Search, Share2, Star, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { CATEGORIES, type Category, type Town } from '../lib/event';
@@ -17,18 +17,24 @@ import {
   type Timeframe,
 } from '../lib/filters';
 import { groupEvents, pickHighlights, type Highlights } from '../lib/highlights';
-import { addDays, easternDateKey, endsAtMs, formatDayLong, formatSyncShort } from '../lib/time';
+import { initiallyOpen } from '../lib/threads';
+import { addDays, easternDateKey, endsAtMs, formatDayLong, formatDayShort, formatSyncShort } from '../lib/time';
 import { SAVED_KEY, loadSaved, parseSaved, savedCalendar, storeSaved, toggleSaved } from '../lib/saved';
 import { DEFAULT_VIEW, parseView, shareableView, withView, type ViewMode, type ViewState } from '../lib/view';
 import EventCard from './EventCard';
 import EventDetail from './EventDetail';
+import Thread, { DayParts } from './Thread';
 import HighlightStrip from './HighlightStrip';
 import WeekView from './WeekView';
 import type { Lang } from '../i18n/lang';
 import { LangProvider } from '../i18n/react';
 import { UI, townLabel } from '../i18n/ui';
 
-const PAGE_SIZE = 40;
+/** Days listed at first, and added by each "Show more days". */
+const DAYS_PER_PAGE = 14;
+/** Days start open until this many events are showing: a couple of days normally, more when searching. */
+const OPEN_EVENTS = 12;
+const OPEN_MATCHES = 40;
 
 /** The filters offered as pills under the search box; All filters has the rest. */
 const QUICK_TIMES: Timeframe[] = ['today', 'tonight', 'weekend'];
@@ -84,7 +90,9 @@ export default function EventExplorer({
   const [loadError, setLoadError] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [now, setNow] = useState(() => new Date(renderedAt));
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [dayLimit, setDayLimit] = useState(DAYS_PER_PAGE);
+  /** Threads the visitor has opened (true) or folded (false); the rest follow the defaults. */
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
   const [shareMessage, setShareMessage] = useState('');
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
   const urlReady = useRef(false);
@@ -141,7 +149,27 @@ export default function EventExplorer({
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  useEffect(() => setVisible(PAGE_SIZE), [filters]);
+  useEffect(() => {
+    setDayLimit(DAYS_PER_PAGE);
+    setFolds({});
+  }, [filters]);
+
+  // After jumping to a day, or folding one from further down: bring its heading back into view.
+  const jumpTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!jumpTo.current) return;
+    const thread = document.getElementById(`thread-${jumpTo.current}`);
+    if (!thread) return;
+    jumpTo.current = null;
+    thread.scrollIntoView({ block: 'start' });
+    thread.querySelector<HTMLElement>('[data-thread-toggle]')?.focus({ preventScroll: true });
+  });
+  const setFold = useCallback((id: string, open: boolean) => {
+    const thread = document.getElementById(`thread-${id}`);
+    const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    if (!open && thread && thread.getBoundingClientRect().top < bar) jumpTo.current = id;
+    setFolds((f) => ({ ...f, [id]: open }));
+  }, []);
 
   // Press "/" anywhere to jump to the search box.
   useEffect(() => {
@@ -546,7 +574,7 @@ export default function EventExplorer({
     </Drawer>
   );
 
-  const cards = (list: ClientEvent[], ongoing = false) => (
+  const cards = (list: ClientEvent[], level: 4 | 5 = 4, ongoing = false) => (
     <div className="event-list">
       {list.map((event) => (
         <EventCard
@@ -554,6 +582,7 @@ export default function EventExplorer({
           event={event}
           terms={terms}
           ongoing={ongoing}
+          level={level}
           todayKey={todayKey}
           selected={event.id === view.event}
           onSelect={selectEvent}
@@ -564,45 +593,102 @@ export default function EventExplorer({
     </div>
   );
 
-  /** Day groups, with the runs of days folded away under today's events (open while filtering, or in Saved). */
-  const renderGroups = (list: ClientEvent[], all: ClientEvent[], openOngoing: boolean) => {
-    const { days, ongoing } = groupEvents(list, todayKey);
-    const dayTotals = new Map(groupEvents(all, todayKey).days.map((d) => [d.key, d.events.length]));
-    const strip = ongoing.length > 0 && (
-      <details key={`ongoing-${openOngoing}`} open={openOngoing || undefined} className="group">
-        <summary className="surface flex min-h-10 items-center gap-2 px-3.5 text-sm hover:border-line-strong [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brand" />
-          <span className="shrink-0 font-semibold">
-            {t.ongoing} <span className="font-normal text-ink-soft">({ongoing.length})</span>
-          </span>
-          <span lang={lang === 'en' ? undefined : 'en'} className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-soft group-open:invisible">
-            {ongoing.map((e) => e.title).join(' · ')}
-          </span>
-          <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-ink-soft transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="mt-2 sm:mt-3">{cards(ongoing, true)}</div>
-      </details>
+  /**
+   * The events as threads, one per day. The runs of days already open are a
+   * thread of their own, after today's.
+   */
+  const renderThreads = (list: ClientEvent[], openEvents: number) => {
+    const grouped = groupEvents(list, todayKey);
+    const ongoing = grouped.ongoing;
+    // Until every event has loaded, the last day may be missing some: leave it out.
+    const days = !loaded && !loadError && grouped.days.length > 1 ? grouped.days.slice(0, -1) : grouped.days;
+    const shown = days.slice(0, dayLimit);
+    const opened = initiallyOpen(days, openEvents);
+    const isDayOpen = (key: string) => folds[key] ?? opened.has(key);
+    const ongoingOpen = folds.ongoing ?? openEvents > OPEN_EVENTS;
+    const anyOpen = shown.some((d) => isDayOpen(d.key));
+    const setAll = (open: boolean) =>
+      setFolds(Object.fromEntries([...shown.map((d) => [d.key, open]), ['ongoing', open]]) as Record<string, boolean>);
+    const goToDay = (index: number) => {
+      const { key } = days[index];
+      jumpTo.current = key;
+      setDayLimit((n) => Math.max(n, index + 1));
+      setFolds((f) => ({ ...f, [key]: true }));
+    };
+    const titles = (events: ClientEvent[]) => (
+      <span lang={lang === 'en' ? undefined : 'en'}>{events.slice(0, 6).map((e) => e.title).join(' · ')}</span>
+    );
+    const dayButton = (index: number, label: string, icon: ReactNode) => (
+      <button type="button" className="thread-step" disabled={!days[index]} onClick={() => goToDay(index)} title={label}>
+        {icon}
+        <span className="sr-only">{label}</span>
+      </button>
+    );
+
+    /** Folds or opens everything; sits in the first heading. */
+    const FoldAll = anyOpen ? ChevronsDownUp : ChevronsUpDown;
+    const foldAllLabel = anyOpen ? t.collapseAll : t.expandAll;
+    const foldAll = shown.length > 1 && (
+      <button type="button" className="thread-step" onClick={() => setAll(!anyOpen)} title={foldAllLabel}>
+        <FoldAll aria-hidden="true" size={16} />
+        <span className="sr-only">{foldAllLabel}</span>
+      </button>
+    );
+
+    const ongoingThread = ongoing.length > 0 && (
+      <Thread
+        key="ongoing"
+        id="ongoing"
+        level="day"
+        label={t.ongoing}
+        count={ongoing.length}
+        open={ongoingOpen}
+        onToggle={() => setFold('ongoing', !ongoingOpen)}
+        preview={titles(ongoing)}
+      >
+        {cards(ongoing, 4, true)}
+      </Thread>
     );
     const todayFirst = days[0]?.key === todayKey;
     return (
-      <div className="space-y-4">
-        {!todayFirst && strip}
-        {days.map((day) => (
+      <div>
+        {!todayFirst && ongoingThread}
+        {shown.map((day, i) => (
           <Fragment key={day.key}>
-            <section aria-labelledby={`day-${day.key}`}>
-              <div className="sticky top-(--nav) z-10 -mx-1 flex items-baseline justify-between gap-3 bg-paper px-1 py-2">
-                <h3 id={`day-${day.key}`} className="font-semibold tracking-tight">
-                  {dayLabel(day.key, todayKey, lang)}
-                </h3>
-                <p className="shrink-0 text-[0.8125rem] text-ink-mute">
-                  {dayTotals.get(day.key)} {t.count(dayTotals.get(day.key) ?? 0, 'all')}
-                </p>
-              </div>
-              {cards(day.events)}
-            </section>
-            {day.key === todayKey && strip}
+            <Thread
+              id={day.key}
+              level="day"
+              label={dayLabel(day.key, todayKey, lang)}
+              count={day.events.length}
+              open={isDayOpen(day.key)}
+              onToggle={() => setFold(day.key, !isDayOpen(day.key))}
+              preview={titles(day.events)}
+              actions={
+                <div className="flex shrink-0">
+                  {i === 0 && foldAll}
+                  {isDayOpen(day.key) && days.length > 1 && (
+                    <>
+                      {dayButton(i - 1, t.previousDay, <ArrowUp aria-hidden="true" size={16} />)}
+                      {dayButton(i + 1, t.nextDay, <ArrowDown aria-hidden="true" size={16} />)}
+                    </>
+                  )}
+                </div>
+              }
+            >
+              <DayParts day={day.key} events={day.events} isOpen={(id) => folds[id] ?? true} onToggle={(id) => setFold(id, !(folds[id] ?? true))}>
+                {(events, level) => cards(events, level)}
+              </DayParts>
+            </Thread>
+            {day.key === todayKey && ongoingThread}
           </Fragment>
         ))}
+        {days.length > dayLimit && (
+          <div className="mt-5 text-center">
+            <button type="button" className="btn btn-outline" onClick={() => setDayLimit((n) => n + DAYS_PER_PAGE)}>
+              {t.showMoreDays(days.length - dayLimit)}
+            </button>
+          </div>
+        )}
       </div>
     );
   };
@@ -619,16 +705,7 @@ export default function EventExplorer({
         )}
       </div>
     ) : (
-      <>
-        {renderGroups(results.slice(0, visible), results, filtering)}
-        {results.length > visible && (
-          <div className="mt-5 text-center">
-            <button type="button" className="btn btn-outline" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-              {t.showMore(results.length - visible)}
-            </button>
-          </div>
-        )}
-      </>
+      renderThreads(results, filtering ? OPEN_MATCHES : OPEN_EVENTS)
     );
 
   const savedView = (
@@ -651,7 +728,7 @@ export default function EventExplorer({
           </button>
         </div>
       ) : (
-        renderGroups(savedResults, savedResults, true)
+        renderThreads(savedResults, Infinity)
       )}
     </div>
   );
@@ -797,10 +874,18 @@ function toTop() {
   window.scrollTo({ top: 0 });
 }
 
-function dayLabel(key: string, todayKey: string, lang: Lang): string {
+/** "Today · Saturday, December 19", or "Today · Sat, Dec 19" on phones. */
+function dayLabel(key: string, todayKey: string, lang: Lang): ReactNode {
   const t = UI[lang].explorer;
   const prefix = key === todayKey ? `${t.today} · ` : key === addDays(todayKey, 1) ? `${t.tomorrow} · ` : '';
-  return `${prefix}${formatDayLong(key, lang)}`;
+  const short = formatDayShort(key, lang);
+  return (
+    <>
+      {prefix}
+      <span className="max-sm:hidden">{formatDayLong(key, lang)}</span>
+      <span className="sm:hidden">{prefix ? short : short.charAt(0).toUpperCase() + short.slice(1)}</span>
+    </>
+  );
 }
 
 function SavedCount({ n }: { n: number }) {

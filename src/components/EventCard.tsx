@@ -117,6 +117,8 @@ interface Props {
   onToggleSave: (id: string) => void;
   /** Today (YYYY-MM-DD, Eastern): runs of days show "Closed today" on their closed days. */
   todayKey?: string;
+  /** Heading level of the title, one below the heading it sits under. */
+  level?: 4 | 5;
 }
 
 /**
@@ -133,12 +135,14 @@ export default function EventCard({
   saved = false,
   onToggleSave,
   todayKey,
+  level = 4,
 }: Props) {
   const lang = useLang();
   const t = useT();
   const contentLang = useContentLang();
   const place = placeName(event.venue_name, event.town);
   const titleId = `event-${event.id}`;
+  const Title = level === 4 ? 'h4' : 'h5';
   // The day heading already gives the start, so a run of days only needs its end.
   const when =
     ongoing || isMultiDay(event)
@@ -152,15 +156,15 @@ export default function EventCard({
   return (
     <article
       aria-labelledby={titleId}
-      className={`event-card surface ${event.is_chamber_event ? 'is-chamber' : ''} ${selected ? 'is-selected' : ''}`}
+      className={`event-card ${place || snippet ? '' : 'no-place'} ${event.is_chamber_event ? 'is-chamber' : ''} ${selected ? 'is-selected' : ''}`}
     >
       <p className="event-time">{when}</p>
 
-      <h3 id={titleId} lang={contentLang} className="event-title line-clamp-2 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere]">
+      <Title id={titleId} lang={contentLang} className="event-title line-clamp-2 text-sm leading-snug sm:text-[0.9375rem] font-semibold [overflow-wrap:anywhere]">
         <EventLink event={event} selected={selected} onSelect={onSelect} className={WHOLE_CARD}>
           <Highlighted text={event.title} terms={terms} />
         </EventLink>
-      </h3>
+      </Title>
 
       {(place || snippet) && (
         <div lang={contentLang} className="event-place text-[0.8125rem] leading-snug text-ink-soft">
@@ -190,7 +194,7 @@ export default function EventCard({
 
       <div className="event-actions">
         <a className="btn btn-sm btn-outline max-sm:hidden" href={`/ics/${event.id}.ics`}>
-          <CalendarPlus aria-hidden="true" size={15} /> <span className="max-md:sr-only">{t.detail.addToCalendar}</span>
+          <CalendarPlus aria-hidden="true" size={15} /> <span className="max-lg:sr-only">{t.detail.addToCalendar}</span>
           <span className="sr-only">
             {' '}
             “<span lang={contentLang}>{event.title}</span>”

@@ -215,12 +215,17 @@ running this day*.
 ### Layout and colors
 
 Everything sits in one centered column (1040px at most): the search box, one row
-of filters, up to three highlight cards, then the events by day. Event details,
+of filters, up to three highlight cards, then a thread for each day. Event details,
 *All Filters* and *New to Wheaton?* open in a panel, from the right on wide
 screens and from the bottom on phones. Phones also get a tab bar along the bottom.
 
+- **Threads.** The list is nested like a discussion thread: days, then morning,
+  afternoon and evening (on days with five or more events), then events. Any
+  heading, or the line beside its events, folds that branch. The first couple of
+  days start open and the rest folded, and the arrows in a day's heading go to
+  the previous or next day. The rules are in `src/lib/threads.ts`.
 - **Order.** Each day lists timed events first. Runs of days that are already
-  open (exhibits, skating) fold into one *Ongoing* line below today's events.
+  open (exhibits, skating) are in their own *Ongoing* thread below today.
 - **Highlights** (`src/lib/highlights.ts`) are picked by rule: the next Chamber
   event, the best-known run open today, and one event coming up, favoring
   markets, festivals and shows in Wheaton and Kensington. They hide while
@@ -394,12 +399,12 @@ scripts/
     platforms/        reusable parsers for common calendar software
 src/
   components/         HomePage (the page, in any language), EventExplorer
-                      (search & filters), HighlightStrip, EventCard, EventDetail,
-                      WeekView, NewResidentPanel, SiteFooter
+                      (search & filters), HighlightStrip, Thread, EventCard,
+                      EventDetail, WeekView, NewResidentPanel, SiteFooter
   i18n/               languages, the English and Spanish dictionaries
   layouts/            BaseLayout.astro
   lib/                shared by pages and tests: event types, filters,
-                      highlights, time formatting, ics and rss builders, resources
+                      highlights, threads, time formatting, ics and rss builders, resources
   pages/              index.astro, es/index.astro, 404.astro, events.json, feed.ics,
                       chamber.ics, feed.xml, ics/[id].ics, sw.js
   styles/global.css   Tailwind theme

@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ClientEvent } from '../lib/data';
 import { addDays, dateTile, endKey, formatDailyHours, formatDayLong, formatDayShort } from '../lib/time';
 import { eventsOnDay, startCounts, weekDays } from '../lib/view';
 import EventCard, { EventLink, useContentLang, type SelectEvent } from './EventCard';
+import { DayParts } from './Thread';
 import { useLang, useT } from '../i18n/react';
 
 interface Props {
@@ -42,6 +43,7 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
   const ui = useT();
   const t = ui.week;
   const contentLang = useContentLang();
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
 
   return (
     <div>
@@ -119,19 +121,30 @@ export default function WeekView({ events, todayKey, day, onDayChange, selectedI
           {t.empty}
         </p>
       ) : (
-        <ul className="event-list mt-2">
-          {starting.map((event) => (
-            <li key={event.id}>
-              <EventCard
-                event={event}
-                selected={event.id === selectedId}
-                onSelect={onSelect}
-                saved={savedIds.has(event.id)}
-                onToggleSave={onToggleSave}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="mt-1">
+          <DayParts
+            day={shown}
+            events={starting}
+            isOpen={(id) => !folded[id]}
+            onToggle={(id) => setFolded((f) => ({ ...f, [id]: !f[id] }))}
+          >
+            {(events, level) => (
+              <div className="event-list">
+                {events.map((event) => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    level={level}
+                    selected={event.id === selectedId}
+                    onSelect={onSelect}
+                    saved={savedIds.has(event.id)}
+                    onToggleSave={onToggleSave}
+                  />
+                ))}
+              </div>
+            )}
+          </DayParts>
+        </div>
       )}
 
       {running.length > 0 && (

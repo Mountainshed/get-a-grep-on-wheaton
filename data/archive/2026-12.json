@@ -1,0 +1,24 @@
+[
+  {
+    "id": "6492b25edacd5706",
+    "title": "Caroling Around the Fountain",
+    "description": "",
+    "start_date": "2026-12-21T19:00:00-05:00",
+    "end_date": "2026-12-21T20:00:00-05:00",
+    "all_day": false,
+    "timezone": "America/New_York",
+    "venue_name": "Flinn Park",
+    "address": "10227 Kensington Parkway, Kensington, MD 20895",
+    "town": "Kensington",
+    "source_id": "kensington",
+    "source_name": "Town of Kensington",
+    "source_url": "https://tok.md.gov/event/caroling-around-the-fountain-3/",
+    "is_chamber_event": false,
+    "categories": [
+      "Arts & Culture"
+    ],
+    "is_free": false,
+    "image_url": null,
+    "last_seen_at": "2026-12-21T22:42:24-05:00"
+  }
+]

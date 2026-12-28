@@ -1,6 +1,6 @@
 {
-  "last_synced_at": "2026-12-27T21:42:17-05:00",
-  "total_events": 255,
+  "last_synced_at": "2026-12-28T16:23:24-05:00",
+  "total_events": 262,
   "sources": [
     {
       "id": "wk-chamber",
@@ -11,9 +11,9 @@
       "ok": true,
       "event_count": 0,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 1036
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 1078
     },
     {
       "id": "wheaton-urban-district",
@@ -24,9 +24,9 @@
       "ok": true,
       "event_count": 2,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 2080
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 2151
     },
     {
       "id": "montgomery-parks",
@@ -37,9 +37,9 @@
       "ok": true,
       "event_count": 30,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 45134
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 45298
     },
     {
       "id": "mcpl",
@@ -48,11 +48,11 @@
       "is_chamber": false,
       "enabled": true,
       "ok": true,
-      "event_count": 179,
+      "event_count": 185,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 1701
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 1696
     },
     {
       "id": "kensington",
@@ -63,9 +63,9 @@
       "ok": true,
       "event_count": 20,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 32404
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 32861
     },
     {
       "id": "silver-spring-downtown",
@@ -74,11 +74,11 @@
       "is_chamber": false,
       "enabled": true,
       "ok": true,
-      "event_count": 24,
+      "event_count": 25,
       "error": null,
-      "last_attempt_at": "2026-12-27T21:42:17-05:00",
-      "last_success_at": "2026-12-27T21:42:17-05:00",
-      "duration_ms": 19114
+      "last_attempt_at": "2026-12-28T16:23:24-05:00",
+      "last_success_at": "2026-12-28T16:23:24-05:00",
+      "duration_ms": 20155
     }
   ]
 }
